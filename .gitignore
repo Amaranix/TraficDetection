@@ -1,0 +1,40 @@
+# Vehicle Counting and Tracking — gitignore
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+.eggs/
+dist/
+build/
+.venv/
+venv/
+*.egg
+
+# Données (trop lourdes pour git)
+data/input/
+data/output/
+data/validation/
+models/
+
+# Jupyter
+.ipynb_checkpoints/
+notebooks/*.ipynb
+
+# Outils
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp

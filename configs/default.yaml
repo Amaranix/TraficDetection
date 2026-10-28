@@ -1,0 +1,51 @@
+# configs/default.yaml
+
+model:
+  path: models/yolov8m.pt
+  confidence_threshold: 0.3
+  iou_threshold: 0.5
+  device: cpu
+  classes: [2, 3, 5, 7]   # 2=car, 3=motorcycle, 5=bus, 7=truck (COCO IDs)
+
+
+tracker:
+  type: bytetrack
+  track_activation_threshold: 0.25
+  lost_track_buffer: 30
+  minimum_matching_threshold: 0.8
+  frame_rate: 30
+  minimum_consecutive_frames: 1
+
+line:
+  # Coordonnées normalisées [0.0, 1.0] — indépendantes de la résolution
+  start: [0.1, 0.5]
+  end: [0.9, 0.5]
+  crossing_cooldown_frames: 5
+
+calibration:
+  # Nombre de pixels représentant 1 mètre sur la chaussée (à ajuster selon la vidéo)
+  pixels_per_meter: 20.0
+
+roi:
+  # Polygone normalisé [0.0, 1.0] définissant la zone de détection
+  points: [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]]
+
+video:
+  input_path: data/input/sample.mp4
+  output_path: data/output/
+  resize_width: 960      # réduit la résolution pour améliorer les FPS sur CPU
+  fps_process: null      # null = FPS natif de la vidéo
+
+export:
+  save_video: true
+  save_csv: true
+  save_json: true
+  show_trajectories: true
+  show_class_counts: true
+
+visualization:
+  box_thickness: 2
+  text_scale: 0.5
+  line_color: [0, 255, 0]    # BGR — ligne verte
+  in_color: [255, 0, 0]      # BGR — bleu pour IN
+  out_color: [0, 0, 255]     # BGR — rouge pour OUT

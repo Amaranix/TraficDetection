@@ -1,0 +1,46 @@
+version: "3.9"
+
+services:
+  # --- Service principal : interface Streamlit ---
+  vehicle-counter:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.cpu
+    image: vehicle-counter:latest
+    container_name: vehicle-counter-ui
+    ports:
+      - "8501:8501"
+    volumes:
+      - ../data/input:/app/data/input:ro       # vidéos source (lecture seule)
+      - ../data/output:/app/data/output         # résultats générés
+      - ../models:/app/models                   # poids YOLO (cache entre runs)
+    environment:
+      - PYTHONUNBUFFERED=1
+      - MODEL_PATH=/app/models/yolov8n.pt
+      - CONF_THRESHOLD=0.3
+      - DEVICE=cpu
+    restart: unless-stopped
+
+  # --- Service batch : traitement ligne de commande (sans UI) ---
+  vehicle-counter-batch:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.cpu
+    image: vehicle-counter:latest
+    container_name: vehicle-counter-batch
+    volumes:
+      - ../data/input:/app/data/input:ro
+      - ../data/output:/app/data/output
+      - ../models:/app/models
+    environment:
+      - PYTHONUNBUFFERED=1
+      - MODEL_PATH=/app/models/yolov8n.pt
+      - CONF_THRESHOLD=0.3
+      - DEVICE=cpu
+    command: >
+      python scripts/run_pipeline.py
+        --input /app/data/input/sample.mp4
+        --config /app/configs/default.yaml
+        --output /app/data/output/
+    profiles:
+      - batch   # lancé uniquement avec : docker compose --profile batch up
