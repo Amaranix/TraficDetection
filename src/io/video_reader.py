@@ -45,6 +45,9 @@ class VideoReader:
         self._native_width: int = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
         self._native_height: int = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
         cap.release()
+        if self.resize_width and self._native_width <= 0:
+            # Largeur absente des métadonnées (certains flux) : impossible de calculer la hauteur, pas de resize
+            self.resize_width = None
 
         # Calcul du pas de frame (pour le skip)
         if fps_process and fps_process < self._native_fps:

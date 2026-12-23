@@ -68,6 +68,9 @@ def test_upload_lists_and_previews_video(make_client):
     frame = client.get("/api/videos/v.avi/frame.jpg")
     assert frame.status_code == 200 and frame.headers["content-type"] == "image/jpeg"
     assert client.get("/api/videos/absente.mp4/info").status_code == 404
+    # Fichier accepté à l'envoi mais illisible : message clair, pas d'erreur serveur
+    assert client.get("/api/videos/evil.mp4/info").status_code == 422
+    assert client.get("/api/videos/evil.mp4/frame.jpg").status_code == 422
 
 
 def test_invalid_settings_are_rejected_with_readable_messages(make_client):

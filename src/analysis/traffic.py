@@ -70,7 +70,7 @@ class QueueMonitor:
 
     def update(self, tracks: list, speeds: dict[int, float], t_s: float) -> tuple[dict[str, int], list[dict]]:
         """Retourne (véhicules arrêtés par zone, attentes terminées)."""
-        stopped = {name: 0 for name in self.zones}
+        stopped = dict.fromkeys(self.zones, 0)
         finished = []
         for name, polygon in self.zones.items():
             for track in tracks:

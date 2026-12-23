@@ -40,6 +40,19 @@ def test_crossing_counted_once_and_events_are_per_frame():
     assert state.total_out() == 1
 
 
+def test_counter_forgets_vehicles_gone_for_long():
+    from src.counting.line_counter import FORGET_AFTER_FRAMES
+
+    counter = make_counter()
+    counter.update([track_at(1, 50, 40)], 0)
+    counter.update([track_at(1, 50, 60)], 1)
+    counter.update([track_at(2, 50, 40)], FORGET_AFTER_FRAMES)
+    assert 1 in counter._prev_side  # encore dans le délai
+    counter.update([track_at(2, 50, 40)], FORGET_AFTER_FRAMES + 2)
+    assert set(counter._prev_side) == {2} and 1 not in counter._last_counted_frame
+    assert counter.state.total_out() == 1  # les compteurs ne bougent pas
+
+
 def test_crossing_back_within_cooldown_is_ignored():
     counter = make_counter()
     counter.update([track_at(1, 50, 40)], 0)

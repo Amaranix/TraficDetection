@@ -54,3 +54,9 @@ ruff check src/ tests/ scripts/
 pytest tests/unit/ --cov=src
 cd web && npm run lint && npm run build
 ```
+
+## Équipe
+
+Projet réalisé en binôme :
+- **Amaranix** ([@Amaranix](https://github.com/Amaranix))
+- **Lamzouri Ishak** ([@inazuma2004](https://github.com/inazuma2004)) : fiabilité de l'API et du comptage, tests
