@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Vigie · Rapport de projet</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  body { font-size: 10.4pt; }
+  h1 { font-size: 19pt; }
+  .shot { border: .3mm solid #D5D8DD; border-radius: 1.5mm; }
+  .abstract { columns: 1; }
+</style></head><body>
+
+<div class="cover">
+  <div class="top"><img src="img/logo_emsi.png" alt="EMSI"></div>
+  <div class="body">
+    <div class="tag">RAPPORT DE PROJET · SUJET 21</div>
+    <div class="flaps"><span>V</span><span>I</span><span>G</span><span>I</span><span>E</span></div>
+    <h1>Comptage et suivi de véhicules<br>par vision par ordinateur</h1>
+    <div class="sub">Conception, réalisation et évaluation d'un système de comptage de trafic à partir d'une vidéo : méthode classique du cahier des charges et méthode par apprentissage profond.</div>
+  </div>
+  <div class="meta">
+    <div><span class="k">Réalisé par</span><b>Lamzouri Ishak · Amrani Ismail</b></div>
+    <div><span class="k">Encadrante</span><b>Pr Houda Harkat</b></div>
+    <div><span class="k">Filière</span><b>5IIR · Spécialité IAD · Groupe 3</b></div>
+    <div><span class="k">Établissement</span><b>EMSI · Année 2026–2027</b></div>
+  </div>
+</div>
+
+<section>
+  <h1>Résumé</h1>
+  <p>Ce projet répond au sujet 21 du cahier des charges : compter et suivre les véhicules d'une vidéo de circulation. Nous avons réalisé <strong>Vigie</strong>, une application web complète. La vidéo est analysée image par image : chaque véhicule est détecté, suivi par un identifiant stable et compté au franchissement de lignes virtuelles. L'application estime aussi sa vitesse, la densité du trafic, les files d'attente aux feux et les trajets entre lignes.</p>
+  <p>Deux méthodes sont implémentées et sélectionnables : la <strong>méthode classique</strong> demandée (soustraction de fond MOG2, contours et centroïdes, association par distance) et une <strong>méthode par apprentissage profond</strong> (détecteur YOLOv8m et suivi ByteTrack). Comparées à un comptage manuel de 35 passages, la méthode classique compte 39 passages (4 doubles comptages, F1 = 0,946), notre méthode en compte exactement 35 (aucune erreur, F1 = 1,000). Elle respecte ainsi le critère d'au plus 5 % d'écart, et donne en plus le type de chaque véhicule.</p>
+  <p><strong>Mots-clés</strong> : vision par ordinateur, détection d'objets, suivi multi-objets, YOLOv8, ByteTrack, MOG2, comptage de trafic, FastAPI, React.</p>
+  <h1 style="margin-top:9mm">Sommaire</h1>
+  <div class="toc" style="columns:1">
+    <div><span>1</span><span>Introduction et contexte</span></div>
+    <div><span>2</span><span>Cahier des charges et objectifs</span></div>
+    <div><span>3</span><span>État de l'art</span></div>
+    <div><span>4</span><span>Conception</span></div>
+    <div><span>5</span><span>Réalisation des traitements</span></div>
+    <div><span>6</span><span>L'application web</span></div>
+    <div><span>7</span><span>Évaluation et comparaison des deux méthodes</span></div>
+    <div><span>8</span><span>Qualité logicielle</span></div>
+    <div><span>9</span><span>Limites et perspectives</span></div>
+    <div><span>10</span><span>Conclusion</span></div>
+    <div><span>&nbsp;</span><span>Références</span></div>
+  </div>
+</section>
+
+<section class="chap">
+  <h1><span class="tile">1</span>Introduction et contexte</h1>
+  <p>La connaissance du trafic est la base de toute décision d'aménagement : dimensionner un carrefour, régler la durée d'un feu, justifier un rond-point ou mesurer l'effet d'une nouvelle voie. Ces données sont encore souvent relevées à la main, par des agents qui comptent les véhicules pendant quelques heures. La méthode est coûteuse, ponctuelle et sujette aux erreurs de fatigue.</p>
+  <p>Les caméras sont pourtant déjà partout : vidéosurveillance urbaine, caméras de chantier, drones. La vision par ordinateur permet de transformer ces images en données : <em>combien</em> de véhicules, <em>dans quel sens</em>, <em>de quel type</em>, <em>à quelle vitesse</em>, et <em>où</em> le trafic se bloque.</p>
+  <p>L'objectif de ce projet est de construire ce chaînon manquant : un logiciel qui prend une vidéo de trafic et restitue des indicateurs fiables, utilisable sans compétence technique, sur un ordinateur ordinaire sans carte graphique.</p>
+  <h1 style="margin-top:8mm"><span class="tile">2</span>Cahier des charges et objectifs</h1>
+  <p>Le sujet 21 du document « Cahiers de charges, pipelines complets » décrit une chaîne de traitement en quatre étapes :</p>
+  <table>
+    <tr><th style="width:30%">Étape</th><th>Exigence</th></tr>
+    <tr><td>1. Prétraitement</td><td>Soustraction de fond (MOG2 ou KNN)</td></tr>
+    <tr><td>2. Extraction de caractéristiques</td><td>Contours et centroïdes des objets en mouvement</td></tr>
+    <tr><td>3. Apprentissage, association</td><td>Ligne virtuelle et association par distance</td></tr>
+    <tr><td>4. Reconnaissance</td><td>Suivi des trajectoires et incrément du compteur au franchissement</td></tr>
+  </table>
+  <p>Le jeu de données suggéré (Kaggle, « Vehicle Detection and Tracking ») n'est plus disponible : la page renvoie une erreur. Nous l'avons remplacé par des vidéos libres de droits de même nature : caméra en hauteur, trafic réel, de jour et de nuit.</p>
+  <p>Nous nous sommes fixé des objectifs complémentaires : un écart de comptage d'au plus 5 % avec un comptage manuel, plusieurs lignes par analyse, des indicateurs de trafic (vitesse, congestion, files, trajets), le respect de la vie privée et une interface utilisable par un non-spécialiste.</p>
+</section>
+
+<section class="chap">
+  <h1><span class="tile">3</span>État de l'art</h1>
+  <h2>Méthodes classiques</h2>
+  <p>Les premières méthodes de comptage reposent sur la <strong>soustraction de fond</strong> : on modélise l'image de la route vide, et tout pixel qui s'en écarte est considéré comme un objet en mouvement. Le modèle à mélange de gaussiennes de Stauffer et Grimson, amélioré par Zivkovic (MOG2), adapte en continu plusieurs gaussiennes par pixel et repère les ombres. Les pixels en mouvement sont ensuite regroupés en contours, puis associés d'une image à l'autre par proximité. Ces méthodes sont rapides et n'exigent aucun apprentissage, mais elles ne savent pas ce qu'elles voient : une ombre, un reflet ou deux véhicules collés trompent le comptage, et un véhicule arrêté disparaît dans le fond.</p>
+  <h2>Méthodes par apprentissage profond</h2>
+  <p>Les détecteurs à réseaux de neurones convolutifs reconnaissent les objets eux-mêmes, qu'ils bougent ou non. La famille <strong>YOLO</strong> (Redmon et al., 2016) détecte tous les objets en une seule passe et a atteint le temps réel. YOLOv8 (Ultralytics, 2023) utilise une tête sans ancres et des caractéristiques à plusieurs échelles. Pré-entraîné sur COCO, il reconnaît voitures, motos, bus et camions.</p>
+  <p>Le <strong>suivi multi-objets</strong> relie les détections dans le temps. SORT associe les boîtes à des prédictions de Kalman par recouvrement ; DeepSORT y ajoute un réseau d'apparence ; <strong>ByteTrack</strong> (Zhang et al., 2022) récupère aussi les détections de faible confiance pour suivre les objets partiellement cachés, sans réseau supplémentaire, ce qui le rend rapide sur processeur.</p>
+  <h2>Positionnement</h2>
+  <p>Nous implémentons la chaîne classique demandée et la chaîne YOLOv8 + ByteTrack sur un pipeline commun, ce qui permet de les comparer à conditions identiques. Le comptage, la vitesse et les indicateurs sont partagés : seule la détection et le suivi changent.</p>
+  <figure>{{svg:methodes}}<figcaption>Figure 1. Les deux chaînes de traitement implémentées dans Vigie.</figcaption></figure>
+</section>
+
+<section class="chap">
+  <h1><span class="tile">4</span>Conception</h1>
+  <h2>Architecture</h2>
+  <p>L'application est découpée en trois blocs. L'<strong>interface</strong> (React) tourne dans le navigateur. Le <strong>serveur</strong> (FastAPI) reçoit les vidéos, gère une file d'analyses et sert les résultats. Chaque analyse tourne dans un <strong>processus séparé</strong> : le calcul, lourd, ne bloque jamais le serveur, et l'analyse continue même si le navigateur est fermé. Les résultats sont écrits dans une base SQLite en mode WAL, qui permet la lecture pendant l'écriture.</p>
+  <figure>{{svg:architecture}}<figcaption>Figure 2. Architecture de l'application.</figcaption></figure>
+  <h2>Choix techniques</h2>
+  <table>
+    <tr><th style="width:22%">Besoin</th><th style="width:28%">Choix</th><th>Justification</th></tr>
+    <tr><td>Détection</td><td>YOLOv8m (Ultralytics 8.3.44)</td><td>Bon compromis précision/vitesse sur CPU ; la taille « n » ratait deux véhicules sur trois</td></tr>
+    <tr><td>Suivi</td><td>ByteTrack (supervision)</td><td>Rapide, sans réseau de ré-identification ; robuste aux occultations</td></tr>
+    <tr><td>Traitement d'image</td><td>OpenCV 4.10, NumPy</td><td>MOG2, morphologie, annotation, homographie</td></tr>
+    <tr><td>Serveur</td><td>FastAPI, Pydantic</td><td>API typée, validation stricte des réglages</td></tr>
+    <tr><td>Stockage</td><td>SQLite (WAL)</td><td>Aucun serveur à installer, lecture et écriture simultanées</td></tr>
+    <tr><td>Interface</td><td>React 19, TypeScript, Vite</td><td>Dessin sur l'image, suivi en direct, graphiques (Recharts)</td></tr>
+    <tr><td>Livraison</td><td>Docker, GitHub Actions</td><td>Installation reproductible, tests automatiques</td></tr>
+  </table>
+</section>
+
+<section class="chap">
+  <h1><span class="tile">5</span>Réalisation des traitements</h1>
+  <figure>{{svg:pipeline}}<figcaption>Figure 3. Traitements appliqués à chaque image de la vidéo.</figcaption></figure>
+  <h2>Détection</h2>
+  <p>Les images sont ramenées à 960 pixels de large, ce qui divise le coût de calcul par 16 sur une vidéo 4K. En mode YOLO, le détecteur ne garde que les classes véhicules de COCO (voiture, moto, bus, camion), avec un seuil de confiance de 0,3 et une suppression des non-maxima à 0,5 d'IoU ; la classe « personne » est détectée uniquement pour flouter les piétons. En mode classique, l'image est floutée (5×5), passée dans MOG2 (historique de 500 images, ombres retirées), nettoyée par ouverture et fermeture morphologiques, puis découpée en contours ; chaque contour de plus de 0,15 % de l'image devient une détection. Dans les deux cas, les boîtes trop petites et celles hors de la zone analysée sont ignorées.</p>
+  <h2>Suivi</h2>
+  <p>ByteTrack prédit la position de chaque véhicule par un filtre de Kalman puis l'associe aux nouvelles détections en deux passes, d'abord les détections sûres, ensuite les détections de faible confiance. Le type affiché est stabilisé par un vote sur les 30 dernières images, pondéré par la surface et la confiance : un bus vu de loin ne devient plus une voiture. En mode classique, chaque contour est associé au véhicule connu le plus proche, à moins de 6 % de la diagonale de l'image.</p>
+  <h2>Comptage</h2>
+  <p>Le côté de la ligne où se trouve le véhicule est donné par le signe du produit vectoriel <code>(C − P1) × (P2 − P1)</code>, où C est le bas-centre de sa boîte, son point de contact avec la route. Un changement de signe est un franchissement, compté seulement s'il a lieu entre les deux extrémités de la ligne. Un délai de 5 images évite de recompter un véhicule qui oscille, et un point exactement sur la ligne conserve son côté précédent. Chaque ligne peut avoir un sens autorisé : un passage dans l'autre sens déclenche une alerte de contresens.</p>
+  <h2>Indicateurs de trafic</h2>
+  <ul>
+    <li><strong>Vitesse</strong> : estimée à partir de la taille réelle moyenne de chaque type (voiture 4,5 m, bus 12 m…), lissée sur 15 images, bornée entre 5 et 160 km/h ; une calibration au sol par homographie la transforme en mesure.</li>
+    <li><strong>Congestion</strong> : une fois par seconde, d'après le nombre de véhicules, le taux d'occupation et la vitesse moyenne : fluide, dense ou bouché.</li>
+    <li><strong>Files d'attente</strong> : dans une zone dessinée avant un feu, véhicules arrêtés et durée de chaque arrêt.</li>
+    <li><strong>Trajets</strong> : matrice origine-destination entre la première et la dernière ligne franchies.</li>
+    <li><strong>Confidentialité</strong> : aucune plaque n'est lue ; plaques et têtes des piétons sont pixellisées sur toutes les images produites.</li>
+  </ul>
+</section>
+
+<section>
+  <h1 style="margin-top:9mm"><span class="tile">6</span>L'application web</h1>
+  <p>L'interface reprend l'univers d'un tableau des départs : chiffres ambre sur des palettes qui basculent quand une valeur change. Elle compte quatre pages.</p>
+  <div class="grid2">
+    <figure><img class="shot" src="img/ecran_tableau.png" alt=""><figcaption>Figure 4. Tableau des analyses : analyse en cours en direct et liste numérotée.</figcaption></figure>
+    <figure><img class="shot" src="img/ecran_editeur.png" alt=""><figcaption>Figure 5. Nouvelle analyse : lignes et zone d'attente dessinées sur la première image.</figcaption></figure>
+    <figure><img class="shot" src="img/ecran_resultats.png" alt=""><figcaption>Figure 6. Résultats : totaux, passages dans le temps, densité, vitesses.</figcaption></figure>
+    <figure><img class="shot" src="img/ecran_evenements.png" alt=""><figcaption>Figure 7. Événements : un clic relit la vidéo annotée à l'instant du passage.</figcaption></figure>
+  </div>
+  <ul>
+    <li><strong>Nouvelle analyse</strong> : dépôt d'une vidéo (jusqu'à 4 Go), éditeur sur la première image (lignes de comptage avec flèche du sens, zones d'attente, zone analysée, grille aimantée), choix de la méthode, du seuil de détection, de la vitesse d'alerte et du floutage.</li>
+    <li><strong>File d'analyses</strong> : une analyse tourne à la fois, les suivantes démarrent seules ; on peut arrêter proprement ou retirer de la file.</li>
+    <li><strong>Résultats</strong>, en cinq onglets : Synthèse, Trajets, Files d'attente, Événements (filtres par type, sens, ligne et vitesse, relecture vidéo), Fichiers (rapport Excel, vidéo annotée, CSV, JSON, carte de chaleur).</li>
+    <li><strong>Comparer</strong> : deux analyses côte à côte, débits ramenés à la minute.</li>
+  </ul>
+</section>
+
+<section>
+  <h1 style="margin-top:9mm"><span class="tile">7</span>Évaluation et comparaison des deux méthodes</h1>
+  <h2>Protocole</h2>
+  <p>Pour comparer objectivement les deux méthodes, il faut une vérité terrain. Sur la vidéo d'autoroute (16,3 s, 407 images), nous avons extrait la rangée de pixels située sur la ligne de comptage et empilé ces rangées dans le temps (figure 8). Chaque véhicule qui franchit la ligne y laisse une trace : le comptage manuel donne <strong>35 passages, 21 montants et 14 descendants</strong>, vérifiés sur les images en cas de doute.</p>
+  <figure><img src="img/balayage.png" alt=""><figcaption>Figure 8. Image de balayage temporel de la ligne de comptage, de 0 s (en haut) à 16 s (en bas). Chaque trace est un véhicule.</figcaption></figure>
+  <p>Le script <code>scripts/evaluate.py</code> lance les deux méthodes avec les mêmes réglages et apparie chaque passage détecté à au plus un passage réel : même sens, instant à ± 0,6 s, position à ± 90 pixels.</p>
+  <h2>Résultats</h2>
+  <table>
+    <tr><th style="width:36%">Autoroute, 35 passages réels</th><th class="n">Classique (MOG2)</th><th class="n">YOLOv8m + ByteTrack</th></tr>
+    <tr><td>Passages comptés (IN / OUT)</td><td class="n">39 (23 / 16)</td><td class="n best">35 (21 / 14)</td></tr>
+    <tr><td>Écart au comptage manuel</td><td class="n bad">+11,4 %</td><td class="n best good">0 %</td></tr>
+    <tr><td>Vrais positifs / faux positifs / oublis</td><td class="n">35 / 4 / 0</td><td class="n best">35 / 0 / 0</td></tr>
+    <tr><td>Précision · rappel · F1</td><td class="n">0,897 · 1,000 · 0,946</td><td class="n best">1,000 · 1,000 · 1,000</td></tr>
+    <tr><td>Type de véhicule</td><td class="n bad">aucun</td><td class="n best">32 voitures, 3 camions</td></tr>
+    <tr><td>Débit de calcul</td><td class="n good">{{fps_c}} images/s</td><td class="n">{{fps_y}} images/s</td></tr>
+  </table>
+  <p>Les deux méthodes voient tous les véhicules de cette scène simple. La méthode classique compte cependant 4 véhicules deux fois : MOG2 sépare parfois un véhicule de son ombre ou le coupe en deux contours, et le suivi par distance leur attribue deux identifiants. Notre méthode respecte le critère de 5 % d'écart ; la méthode classique non.</p>
+  <h2>Situations difficiles</h2>
+  <p>Trois autres scènes ont été analysées avec les deux méthodes et les mêmes réglages, sans comptage manuel :</p>
+  <table>
+    <tr><th style="width:17%">Scène</th><th style="width:23%">Mesure</th><th style="width:30%">Classique</th><th style="width:30%">YOLOv8m</th></tr>
+    {{rows_scenes}}
+  </table>
+  <p>La méthode classique est plus rapide, mais elle compte des taches qui bougent : de nuit elle rate la plupart des véhicules, en plein jour elle compte la foule, et quand la caméra bouge elle détecte les immeubles. Elle ne donne jamais le type. YOLOv8m + ByteTrack compte des véhicules, ce que demandent tous les indicateurs de trafic.</p>
+</section>
+
+<section>
+  <h1 style="margin-top:9mm"><span class="tile">8</span>Qualité logicielle</h1>
+  <div class="grid3">
+    <div class="stat"><b>46</b><span>tests automatisés, tous réussis</span></div>
+    <div class="stat"><b>91 %</b><span>du code Python couvert par les tests</span></div>
+    <div class="stat"><b>0</b><span>avertissement des analyseurs ruff et ESLint</span></div>
+  </div>
+  <p style="margin-top:4mm">Les tests couvrent le comptage et ses cas limites (sens, délai, segment, point sur la ligne, plusieurs lignes), la vitesse, la congestion, les files d'attente, les trajets, le floutage, la base de données et sa migration, les exports, l'API (envoi de vidéo, file, arrêt, fichiers) et la méthode classique sur une vidéo synthétique. Le pipeline complet est testé avec un détecteur simulé : ni modèle ni GPU ne sont nécessaires.</p>
+  <p>Une intégration continue GitHub Actions exécute l'analyse de code et les tests à chaque envoi. Une image Docker multi-étapes compile l'interface et sert l'API ; les données et le modèle restent sur la machine hôte.</p>
+  <h2>Performances</h2>
+  <p>Sur un processeur Intel Core i5-8265U (4 cœurs à 1,6 GHz, sans GPU), le détecteur YOLOv8m seul traite de 2,2 à 3,1 images par seconde, et le pipeline complet (suivi, annotation, vidéo, base) entre 1 et 2 images par seconde selon la charge de la machine ; l'export OpenVINO n'a pas apporté de gain notable et a été écarté. L'analyse tourne en arrière-plan avec un temps restant affiché ; sur une carte graphique NVIDIA, le même code atteindrait le temps réel (option <code>device: cuda</code>).</p>
+  <h1 style="margin-top:8mm"><span class="tile">9</span>Limites et perspectives</h1>
+  <ul>
+    <li><strong>Modèle pré-entraîné</strong> : YOLOv8m est utilisé tel quel. L'affiner sur quelques centaines d'images de trafic marocain, sur GPU (Google Colab), est la première amélioration prévue.</li>
+    <li><strong>Évaluation</strong> : une seule vidéo dispose d'un comptage manuel. Il faudrait une vérité terrain par situation (nuit, pluie, carrefour) ; le script d'évaluation est prêt.</li>
+    <li><strong>Vitesses</strong> : estimées, sans vérification par radar ; environ 20 à 30 % d'erreur attendue.</li>
+    <li><strong>Temps réel</strong> : atteignable sur GPU ; la lecture d'un flux de caméra en direct (RTSP) est la suite naturelle.</li>
+    <li><strong>Floutage des plaques</strong> : zone supposée et non détectée ; un détecteur de plaques le rendrait plus sûr.</li>
+  </ul>
+</section>
+
+<section class="chap">
+  <h1><span class="tile">10</span>Conclusion</h1>
+  <p>Nous avons réalisé Vigie, un système complet de comptage et de suivi de véhicules. Il implémente fidèlement la chaîne classique du cahier des charges (MOG2, contours et centroïdes, association par distance, comptage sur une ligne virtuelle) et une chaîne par apprentissage profond (YOLOv8m et ByteTrack), sur un pipeline commun qui permet de les comparer à conditions égales.</p>
+  <p>Mesurée contre un comptage manuel, notre méthode retrouve les 35 passages sans aucune erreur, quand la méthode classique en compte 39. Elle donne en plus le type des véhicules, ne confond ni la foule ni les immeubles avec des véhicules et fonctionne de nuit, ce qui rend possibles la vitesse, la congestion, les files d'attente et les trajets. Le tout est servi par une application web utilisable sans compétence technique, testée automatiquement et respectueuse de la vie privée.</p>
+  <p>Ce projet nous a permis de mettre en œuvre toute la chaîne d'un produit d'intelligence artificielle : comprendre le besoin, comparer des méthodes, mesurer objectivement, puis livrer un logiciel fiable. Les suites les plus utiles sont l'affinage du modèle sur des données locales et l'analyse en direct d'une caméra.</p>
+  <h1 style="margin-top:9mm">Références</h1>
+  <ol style="font-size:9.4pt">
+    <li>Zivkovic Z. <em>Improved adaptive Gaussian mixture model for background subtraction</em>. ICPR, 2004.</li>
+    <li>Stauffer C., Grimson W. <em>Adaptive background mixture models for real-time tracking</em>. CVPR, 1999.</li>
+    <li>Redmon J., Divvala S., Girshick R., Farhadi A. <em>You Only Look Once: Unified, Real-Time Object Detection</em>. CVPR, 2016.</li>
+    <li>Jocher G., Chaurasia A., Qiu J. <em>Ultralytics YOLOv8</em>, version 8.3.44. github.com/ultralytics/ultralytics, 2023.</li>
+    <li>Zhang Y. et al. <em>ByteTrack: Multi-Object Tracking by Associating Every Detection Box</em>. ECCV, 2022.</li>
+    <li>Bewley A. et al. <em>Simple Online and Realtime Tracking (SORT)</em>. ICIP, 2016.</li>
+    <li>Lin T.-Y. et al. <em>Microsoft COCO: Common Objects in Context</em>. ECCV, 2014.</li>
+    <li>Roboflow. <em>supervision</em>, version 0.25.1. github.com/roboflow/supervision.</li>
+    <li>Bradski G. <em>The OpenCV Library</em>. Dr. Dobb's Journal of Software Tools, 2000.</li>
+    <li>Cahier des charges « Pipelines complets », sujet 21 : Vehicle Counting and Tracking. EMSI.</li>
+  </ol>
+</section>
+</body></html>

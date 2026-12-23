@@ -12,18 +12,41 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up Python 3.11
+      - name: Set up Python 3.13
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.13"
 
       - name: Install dependencies
+        # PyTorch CPU : bien plus léger que la version CUDA installée par défaut sous Linux
         run: |
-          pip install -r requirements.txt
+          pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
           pip install -r requirements-dev.txt
 
       - name: Lint with ruff
-        run: ruff check src/
+        run: ruff check src/ tests/ scripts/
 
       - name: Run tests
+        # Les tests utilisent un détecteur simulé : pas besoin des poids YOLO
         run: pytest tests/unit/ --cov=src --cov-report=term-missing
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install, lint and build the interface
+        run: |
+          npm ci
+          npm run lint
+          npm run build

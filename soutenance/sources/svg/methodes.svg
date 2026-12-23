@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 300" font-family="Bahnschrift, 'Segoe UI', sans-serif">
+  <defs>
+    <marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#3A3D44"/></marker>
+  </defs>
+  <style>
+    .t{font-size:16px;font-weight:600;fill:#15171C}
+    .s{font-size:12.5px;fill:#4A4E57}
+    .h{font-size:14px;font-weight:700;letter-spacing:1.5px}
+    .ln{stroke:#3A3D44;stroke-width:2;fill:none;marker-end:url(#m)}
+  </style>
+  <text x="10" y="26" class="h" fill="#6B6F78">MÉTHODE CLASSIQUE (CAHIER DES CHARGES)</text>
+  <g font-size="14">
+    <rect x="10" y="40" width="225" height="90" rx="10" fill="#FFFFFF" stroke="#8A8E97" stroke-width="2"/>
+    <text x="24" y="70" class="t">1. Soustraction de fond</text><text x="24" y="94" class="s">MOG2, ombres retirées</text><text x="24" y="114" class="s">flou gaussien 5×5</text>
+    <path d="M235 85 H257" class="ln"/>
+    <rect x="260" y="40" width="225" height="90" rx="10" fill="#FFFFFF" stroke="#8A8E97" stroke-width="2"/>
+    <text x="274" y="70" class="t">2. Contours, centroïdes</text><text x="274" y="94" class="s">ouverture, fermeture</text><text x="274" y="114" class="s">aire ≥ 0,15 % de l'image</text>
+    <path d="M485 85 H507" class="ln"/>
+    <rect x="510" y="40" width="225" height="90" rx="10" fill="#FFFFFF" stroke="#8A8E97" stroke-width="2"/>
+    <text x="524" y="70" class="t">3. Suivi par distance</text><text x="524" y="94" class="s">plus proche voisin</text><text x="524" y="114" class="s">&lt; 6 % de la diagonale</text>
+    <path d="M735 85 H757" class="ln"/>
+    <rect x="760" y="40" width="230" height="90" rx="10" fill="#FFFFFF" stroke="#8A8E97" stroke-width="2"/>
+    <text x="774" y="70" class="t">4. Comptage sur la ligne</text><text x="774" y="94" class="s">type inconnu</text><text x="774" y="114" class="s">(« véhicule »)</text>
+  </g>
+  <text x="10" y="186" class="h" fill="#B07A00">NOTRE MÉTHODE : YOLOv8m + BYTETRACK</text>
+  <g>
+    <rect x="10" y="200" width="225" height="90" rx="10" fill="#FFF6DD" stroke="#C98A00" stroke-width="2"/>
+    <text x="24" y="230" class="t">1. Redimensionnement</text><text x="24" y="254" class="s">960 px de large</text><text x="24" y="274" class="s">(débit CPU)</text>
+    <path d="M235 245 H257" class="ln"/>
+    <rect x="260" y="200" width="225" height="90" rx="10" fill="#FFF6DD" stroke="#C98A00" stroke-width="2"/>
+    <text x="274" y="230" class="t">2. Détection YOLOv8m</text><text x="274" y="254" class="s">boîte + type + confiance</text><text x="274" y="274" class="s">voiture, moto, bus, camion</text>
+    <path d="M485 245 H507" class="ln"/>
+    <rect x="510" y="200" width="225" height="90" rx="10" fill="#FFF6DD" stroke="#C98A00" stroke-width="2"/>
+    <text x="524" y="230" class="t">3. Suivi ByteTrack</text><text x="524" y="254" class="s">Kalman + IoU, 2 passes</text><text x="524" y="274" class="s">vote de classe pondéré</text>
+    <path d="M735 245 H757" class="ln"/>
+    <rect x="760" y="200" width="230" height="90" rx="10" fill="#FFF6DD" stroke="#C98A00" stroke-width="2"/>
+    <text x="774" y="230" class="t">4. Comptage sur la ligne</text><text x="774" y="254" class="s">même règle</text><text x="774" y="274" class="s">avec le type de véhicule</text>
+  </g>
+</svg>

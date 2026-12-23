@@ -1,33 +1,56 @@
-# Omniroute - Vehicle Counting and Tracking
+# Vigie - comptage et analyse du trafic routier
 
-Système de vision par ordinateur pour la détection, le suivi et le comptage de véhicules sur flux vidéo.
+Analyse une vidéo de circulation :
+- détecte et suit les véhicules (voitures, motos, bus, camions) ;
+- les compte sur une ou plusieurs lignes ;
+- estime leur vitesse et la densité du trafic ;
+- mesure les files d'attente aux feux et les trajets entre lignes (origine-destination) ;
+- signale les excès de vitesse, les contresens et les bouchons, et retrouve chaque événement dans la vidéo.
 
-## Fonctionnalités
-- **Détection IA** : Modèle YOLOv8m (Medium) haute précision.
-- **Tracking** : ByteTrack pour des IDs stables.
-- **Comptage** : Franchissement de ligne virtuelle (IN/OUT par classe).
-- **Interface** : Web (Streamlit) pour lancement, aperçu, et export.
+Plusieurs vidéos peuvent être mises en file : elles sont analysées l'une après l'autre.
 
-## Installation
-1. Environnement Python (3.10+) :
-   ```bash
-   python -m venv .venv
-   .venv\Scripts\activate
-   pip install -r requirements.txt
-   ```
+Les plaques et les piétons sont floutés dans tout ce qui est affiché ou exporté.
 
-## Lancement
-Pour lancer l'interface de démonstration :
+## Lancer
+
 ```bash
-streamlit run app.py
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
+cd web && npm install && npm run build && cd ..
+uvicorn src.api:app --port 8000
 ```
 
-## Configuration
-- `configs/default.yaml` : Ajuste ici la ligne de comptage (`start`/`end`), le seuil de confiance, et les classes.
-- `models/` : Le modèle `yolov8m.pt` sera téléchargé automatiquement au premier lancement.
-- `data/output/` : Retrouve ici tes vidéos annotées et les fichiers d'export (CSV/JSON).
+Puis ouvrez http://localhost:8000 :
+1. Choisissez une vidéo.
+2. Placez les lignes de comptage sur l'aperçu.
+3. Lancez l'analyse.
 
-## Docker (Optionnel)
+Elle tourne en arrière-plan : vous pouvez fermer le navigateur sans l'arrêter.
+
+Avec Docker :
+
 ```bash
-docker compose up
+docker compose -f docker/docker-compose.yml up
+```
+
+En ligne de commande :
+
+```bash
+python -m src.pipeline --input data/input/ma_video.mp4
+```
+
+## Documentation
+
+- [DOCUMENTATION.md](DOCUMENTATION.md) : utilisation, architecture, algorithmes, performances mesurées, limites.
+- [PLAN_AMELIORATION.md](PLAN_AMELIORATION.md) : le plan d'amélioration et ce qui a été fait.
+- [CONTEXT.md](CONTEXT.md) : le cahier des charges initial.
+
+## Tests
+
+```bash
+pip install -r requirements-dev.txt
+ruff check src/ tests/ scripts/
+pytest tests/unit/ --cov=src
+cd web && npm run lint && npm run build
 ```

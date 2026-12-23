@@ -1,34 +1,56 @@
 # configs/default.yaml
 
 model:
+  method: yolo            # yolo ou classical (MOG2 + contours + suivi par distance)
   path: models/yolov8m.pt
   confidence_threshold: 0.3
   iou_threshold: 0.5
   device: cpu
   classes: [2, 3, 5, 7]   # 2=car, 3=motorcycle, 5=bus, 7=truck (COCO IDs)
-
+  min_box_area: 0.0002    # boîtes plus petites (fraction de l'image) ignorées
 
 tracker:
   type: bytetrack
   track_activation_threshold: 0.25
   lost_track_buffer: 30
   minimum_matching_threshold: 0.8
-  frame_rate: 30
   minimum_consecutive_frames: 1
 
-line:
-  # Coordonnées normalisées [0.0, 1.0] — indépendantes de la résolution
-  start: [0.1, 0.5]
-  end: [0.9, 0.5]
-  crossing_cooldown_frames: 5
+lines:
+  # Coordonnées normalisées [0.0, 1.0] — indépendantes de la résolution.
+  # Plusieurs lignes possibles (une par voie) ; réglables aussi depuis l'interface.
+  - name: Ligne 1
+    start: [0.1, 0.5]
+    end: [0.9, 0.5]
+    crossing_cooldown_frames: 5
+    expected_direction: null   # IN ou OUT pour signaler les contresens
 
 calibration:
-  # Nombre de pixels représentant 1 mètre sur la chaussée (à ajuster selon la vidéo)
-  pixels_per_meter: 20.0
+  # Par défaut, la vitesse est estimée à partir de la taille connue des véhicules
+  # (voiture ~4,5 m, bus ~12 m...) : aucun réglage, environ 20-30 % d'erreur.
+  # Optionnel, plus précis : un rectangle réel au sol mesuré sur la vidéo.
+  # 4 coins d'un rectangle réel au sol (ex. une voie entre deux marquages), normalisés [0, 1],
+  # dans l'ordre haut-gauche, haut-droit, bas-droit, bas-gauche, et ses dimensions en mètres.
+  # Vérifier le placement avec : python scripts/find_line.py
+  ground_points: null      # ex. [[0.42, 0.40], [0.55, 0.40], [0.70, 0.90], [0.30, 0.90]]
+  ground_width_m: null     # ex. 3.5 (largeur d'une voie)
+  ground_length_m: null    # ex. 30.0
 
 roi:
   # Polygone normalisé [0.0, 1.0] définissant la zone de détection
   points: [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]]
+
+zones: []
+  # Zones d'attente (ex. avant un feu) : longueur de file et temps d'attente des véhicules arrêtés.
+  # - name: Feu nord
+  #   points: [[0.40, 0.30], [0.55, 0.30], [0.55, 0.45], [0.40, 0.45]]
+
+analysis:
+  speed_limit_kmh: 50      # alerte au-delà ; null = pas d'alerte
+
+privacy:
+  blur_plates: true        # floute les plaques dans l'aperçu et la vidéo exportée
+  blur_people: true        # floute la tête des piétons
 
 video:
   input_path: data/input/sample.mp4

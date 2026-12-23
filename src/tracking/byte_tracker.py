@@ -5,12 +5,13 @@ Utilise l'implémentation ByteTrack intégrée dans la bibliothèque supervision
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from collections import Counter, defaultdict, deque
+from dataclasses import dataclass
 
 import numpy as np
 import supervision as sv
 
-from src.detection.yolo_detector import Detection
+from src.detection.yolo_detector import COCO_VEHICLE_CLASSES, Detection
 
 
 @dataclass
@@ -64,6 +65,9 @@ class ByteTracker:
             frame_rate=frame_rate,
             minimum_consecutive_frames=minimum_consecutive_frames,
         )
+        # Votes de classe par track : évite qu'un bus devienne une voiture sur quelques frames
+        # track_id -> 30 dernières (classe, poids)
+        self._class_votes: dict[int, deque[tuple[int, float]]] = defaultdict(lambda: deque(maxlen=30))
 
     def update(self, detections: list[Detection], frame_shape: tuple[int, int]) -> list[Track]:
         """
@@ -95,6 +99,7 @@ class ByteTracker:
     def reset(self) -> None:
         """Réinitialise le tracker (utile entre deux vidéos)."""
         self._tracker.reset()
+        self._class_votes.clear()
 
     # ------------------------------------------------------------------
     # Méthodes privées de conversion
@@ -102,7 +107,6 @@ class ByteTracker:
 
     def _detections_to_sv(self, detections: list[Detection]) -> sv.Detections:
         """Convertit une liste de Detection en sv.Detections."""
-        n = len(detections)
         xyxy = np.array([d.bbox for d in detections], dtype=np.float32)
         confidence = np.array([d.confidence for d in detections], dtype=np.float32)
         class_id = np.array([d.class_id for d in detections], dtype=int)
@@ -132,10 +136,16 @@ class ByteTracker:
             x1, y1, x2, y2 = sv_det.xyxy[i].tolist()
             conf = float(sv_det.confidence[i]) if sv_det.confidence is not None else 0.0
             cls_id = int(sv_det.class_id[i]) if sv_det.class_id is not None else -1
+            # Vote pondéré (surface x confiance) sur les dernières frames seulement : les vues proches
+            # et nettes pèsent plus, et un changement d'ID entre deux véhicules ne fige pas la classe
+            votes = self._class_votes[track_id]
+            votes.append((cls_id, (x2 - x1) * (y2 - y1) * conf))
+            weights: Counter[int] = Counter()
+            for c, w in votes:
+                weights[c] += w
+            cls_id = weights.most_common(1)[0][0]
 
-            # Retrouver le class_name depuis les détections originales
-            # (supervision ne conserve pas les strings)
-            from src.detection.yolo_detector import COCO_VEHICLE_CLASSES
+            # supervision ne conserve pas les noms de classe
             cls_name = COCO_VEHICLE_CLASSES.get(cls_id, str(cls_id))
 
             tracks.append(Track(

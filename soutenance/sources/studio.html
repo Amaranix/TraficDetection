@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Studio Vigie</title>
+<style>
+  :root { --bg:#0E1013; --panel:#1A1D23; --panel2:#22262E; --line:#2A2E36; --amber:#FFB000; --text:#F2F2F2; --muted:#9A9EA6; --dim:#6B6F78; --good:#2DBE60; --bad:#FF5A4F; }
+  * { box-sizing:border-box; margin:0; }
+  html, body { width:1600px; height:900px; overflow:hidden; background:var(--bg); color:var(--text); font-family:"Segoe UI",sans-serif; }
+  .h { font-family:"Bahnschrift","Segoe UI",sans-serif; font-weight:600; font-stretch:condensed; }
+  .stage { position:absolute; inset:0; padding:64px 80px; }
+  .k { font-family:"Bahnschrift"; font-weight:600; letter-spacing:.22em; text-transform:uppercase; color:var(--amber); font-size:20px; }
+  .muted { color:var(--muted); }
+  .tile { display:inline-flex; align-items:center; justify-content:center; background:var(--panel); border:1px solid var(--line); border-radius:8px; color:var(--amber);
+    font-family:"Bahnschrift"; font-weight:700; position:relative; }
+  .tile::after { content:""; position:absolute; left:2px; right:2px; top:50%; height:2px; background:var(--bg); }
+  .card { background:var(--panel); border-radius:14px; padding:26px 30px; }
+  .card.hi { background:var(--panel2); box-shadow:inset 0 0 0 2px var(--amber); }
+  /* animations */
+  .in { opacity:0; transform:translateY(22px); animation:in .7s cubic-bezier(.2,.7,.2,1) forwards; }
+  .flip { opacity:0; transform:rotateX(90deg); animation:flip .55s cubic-bezier(.3,.6,.3,1) forwards; transform-origin:50% 50%; }
+  @keyframes in { to { opacity:1; transform:none; } }
+  @keyframes flip { to { opacity:1; transform:none; } }
+  .bar { height:34px; border-radius:6px; width:0; animation:grow 1.2s cubic-bezier(.2,.7,.2,1) forwards; }
+  @keyframes grow { to { width:var(--w); } }
+  .scan { animation:scan 3.2s linear forwards; clip-path:inset(0 0 100% 0); }
+  @keyframes scan { to { clip-path:inset(0 0 0 0); } }
+  table { border-collapse:collapse; width:100%; }
+  td, th { padding:14px 16px; border-bottom:1px solid var(--line); text-align:left; font-size:22px; }
+  th { font-family:"Bahnschrift"; font-weight:600; letter-spacing:.12em; text-transform:uppercase; color:var(--dim); font-size:16px; }
+  td.n, th.n { text-align:right; }
+  .mid { display:flex; flex-direction:column; justify-content:center; }
+  .white { background:#fff; border-radius:14px; padding:22px; }
+</style></head><body>
+<div id="root"></div>
+<script>
+const D = (s) => `${s}s`;
+const tiles = (txt, size, w, h, gap, delay0 = 0) => txt.split("").map((c, i) =>
+  `<span class="tile flip" style="width:${w}px;height:${h}px;font-size:${size}px;margin-right:${gap}px;animation-delay:${D(delay0 + i * .12)}">${c === " " ? "&nbsp;" : c}</span>`).join("");
+const scenes = {
+  intro: () => `
+    <div class="stage">
+      <div class="white in" style="display:inline-block;padding:18px 26px;animation-delay:.1s"><img src="img/logo_emsi.png" style="height:120px;display:block"></div>
+      <div class="k in" style="position:absolute;right:80px;top:96px;animation-delay:.3s">Soutenance · Sujet 21</div>
+      <div style="margin-top:70px">${tiles("VIGIE", 92, 118, 150, 16, .5)}</div>
+      <div class="h in" style="font-size:58px;line-height:1.1;margin-top:42px;animation-delay:1.3s">Comptage et suivi de véhicules<br>par vision par ordinateur</div>
+      <div style="position:absolute;left:80px;right:80px;bottom:64px;display:grid;grid-template-columns:repeat(4,1fr);gap:36px">
+        ${[["Réalisé par","Lamzouri Ishak · Amrani Ismail"],["Encadrante","Pr Houda Harkat"],["Filière","5IIR · Spécialité IAD · Groupe 3"],["Année","2026–2027"]].map(([k,v],i)=>`
+        <div class="in" style="border-top:2px solid var(--line);padding-top:14px;animation-delay:${D(1.8+i*.15)}"><div class="h" style="color:var(--dim);letter-spacing:.18em;font-size:15px">${k.toUpperCase()}</div><div class="h" style="font-size:24px;margin-top:6px">${v}</div></div>`).join("")}
+      </div>
+    </div>`,
+  chapter: (n, t, sub) => `
+    <div class="stage" style="display:flex;flex-direction:column;justify-content:center">
+      <div>${tiles(n, 120, 150, 190, 18, .1)}</div>
+      <div class="h in" style="font-size:76px;margin-top:46px;animation-delay:.5s">${t}</div>
+      <div class="in muted" style="font-size:28px;margin-top:16px;max-width:1300px;animation-delay:.75s">${sub}</div>
+    </div>`,
+  figure: (k, t, img, sub) => `
+    <div class="stage mid">
+      <div class="k in">${k}</div>
+      <div class="h in" style="font-size:52px;margin:10px 0 28px;animation-delay:.15s">${t}</div>
+      <div class="white in" style="animation-delay:.4s"><img src="${img}" style="width:100%;display:block"></div>
+      <div class="in muted" style="font-size:24px;margin-top:22px;animation-delay:.9s">${sub}</div>
+    </div>`,
+  truth: () => `
+    <div class="stage mid">
+      <div class="k in">Comparatif · vérité terrain</div>
+      <div class="h in" style="font-size:52px;margin:10px 0 26px;animation-delay:.15s">On compte à la main chaque passage</div>
+      <div style="display:grid;grid-template-columns:930px 1fr;gap:40px">
+        <div class="white in" style="padding:14px;animation-delay:.3s"><img class="scan" src="img/balayage.png" style="width:100%;display:block;animation-delay:.8s"></div>
+        <div>
+          ${[["1","La rangée de pixels de la ligne","empilée image après image, de 0 à 16 s"],["2","Une trace = un véhicule","comptée à la main, vérifiée sur la vidéo"],["3","Appariement automatique","même sens · ± 0,6 s · ± 90 px"]].map(([n,a,b],i)=>`
+          <div class="card in" style="display:flex;gap:20px;align-items:center;margin-bottom:18px;padding:20px 24px;animation-delay:${D(1.2+i*.5)}">
+            <span class="tile" style="width:54px;height:54px;font-size:26px;flex:none">${n}</span><div><div class="h" style="font-size:26px">${a}</div><div class="muted" style="font-size:19px;margin-top:4px">${b}</div></div></div>`).join("")}
+          <div class="card hi in" style="display:flex;gap:24px;align-items:center;animation-delay:3.2s">
+            <div class="h" style="font-size:96px;color:var(--amber);line-height:1">35</div><div style="font-size:24px">passages réels<br><span class="muted">21 montants · 14 descendants</span></div></div>
+        </div>
+      </div>
+    </div>`,
+  results: () => {
+    const e = F.eval, c = e.classical, y = e.yolo;
+    const row = (label, a, b, fmt) => `
+      <div style="display:grid;grid-template-columns:180px 1fr;gap:20px;align-items:center;margin-bottom:22px">
+        <div class="h" style="font-size:26px">${label}</div>
+        <div>
+          <div style="display:flex;align-items:center;gap:14px;margin-bottom:8px"><div class="bar" style="--w:${(a-0.8)/0.2*560}px;background:#6B6F78;animation-delay:1.4s"></div><span class="h" style="font-size:24px">${fmt(a)}</span></div>
+          <div style="display:flex;align-items:center;gap:14px"><div class="bar" style="--w:${(b-0.8)/0.2*560}px;background:var(--amber);animation-delay:1.6s"></div><span class="h" style="font-size:24px;color:var(--amber)">${fmt(b)}</span></div>
+        </div></div>`;
+    const f3 = (v) => v.toFixed(3).replace(".", ",");
+    return `
+    <div class="stage mid">
+      <div class="k in">Comparatif · résultats sur l'autoroute</div>
+      <div class="h in" style="font-size:52px;margin:10px 0 30px;animation-delay:.15s">0 erreur contre ${c.fp + c.fn}</div>
+      <div style="display:grid;grid-template-columns:560px 1fr;gap:56px">
+        <div>
+          <div class="card in" style="margin-bottom:24px;animation-delay:.4s"><div class="h" style="color:var(--muted);letter-spacing:.16em;font-size:17px">CLASSIQUE (MOG2)</div>
+            <div style="display:flex;align-items:baseline;gap:20px"><span class="h" style="font-size:110px">${c.detectes}</span><span style="font-size:24px">comptés · <span style="color:var(--bad)">+${String(c.ecart_total_pct).replace(".", ",")} %</span><br><span style="color:var(--bad)">${c.fp} doubles comptages</span></span></div></div>
+          <div class="card hi in" style="animation-delay:.8s"><div class="h" style="color:var(--amber);letter-spacing:.16em;font-size:17px">YOLOv8m + BYTETRACK</div>
+            <div style="display:flex;align-items:baseline;gap:20px"><span class="h" style="font-size:110px;color:var(--amber)">${y.detectes}</span><span style="font-size:24px">comptés · <span style="color:var(--good)">0 %</span><br><span style="color:var(--good)">aucune erreur</span></span></div></div>
+        </div>
+        <div class="in" style="animation-delay:1.1s">
+          <div class="muted" style="font-size:20px;margin-bottom:22px">Échelle de 0,80 à 1,00 · gris : classique · ambre : YOLOv8m</div>
+          ${row("Précision", c.precision, y.precision, f3)}${row("Rappel", c.rappel, y.rappel, f3)}${row("F1", c.f1, y.f1, f3)}
+          <div class="in" style="font-size:22px;margin-top:10px;animation-delay:2.6s">Critère du cahier des charges : <b>≤ 5 % d'écart</b> au comptage manuel. <span style="color:var(--good)">Respecté par notre méthode.</span></div>
+        </div>
+      </div>
+    </div>`;
+  },
+  caps: () => {
+    const rows = [["Type de véhicule","non","4 types",0],["Véhicule arrêté longtemps","absorbé par le fond","toujours détecté",0],["Deux véhicules collés","un seul contour","deux boîtes",0],
+      ["Ombres, phares, reflets","faux objets","peu sensible",0],["Caméra qui bouge","tout « bouge »","fonctionne",0],["Démarrage de l'analyse","apprend d'abord le fond","immédiat",0],
+      [`Débit sur ce processeur`,`${F.values.fps_c} images/s`,`${F.values.fps_y} images/s`,1],["Modèle entraîné nécessaire","non","oui (pré-entraîné)",1]];
+    const mk = (ok) => `<span style="display:inline-block;width:30px;color:${ok ? "var(--good)" : "var(--bad)"};font-weight:700">${ok ? "✓" : "✗"}</span>`;
+    return `
+    <div class="stage mid">
+      <div class="k in">Comparatif · ce que chaque méthode sait faire</div>
+      <div class="h in" style="font-size:52px;margin:10px 0 26px;animation-delay:.15s">Six points pour YOLOv8m, deux pour la méthode classique</div>
+      <table><tr class="in" style="animation-delay:.3s"><th style="width:36%">Capacité</th><th>Classique (MOG2)</th><th style="color:var(--amber)">YOLOv8m + ByteTrack</th></tr>
+      ${rows.map(([a, c, y, cw], i) => `<tr class="in" style="animation-delay:${D(.5 + i * .35)}"><td class="h" style="font-size:24px">${a}</td><td>${mk(cw)}${c}</td><td style="color:var(--amber)">${mk(!cw)}${y}</td></tr>`).join("")}
+      </table>
+    </div>`;
+  },
+  scenes: () => `
+    <div class="stage mid">
+      <div class="k in">Comparatif · situations difficiles</div>
+      <div class="h in" style="font-size:52px;margin:10px 0 26px;animation-delay:.15s">Mêmes vidéos, mêmes lignes, mêmes réglages</div>
+      <table class="in" style="animation-delay:.4s;font-size:20px"><tr><th>Scène</th><th>Mesure</th><th class="n">Classique</th><th class="n" style="color:var(--amber)">YOLOv8m</th></tr>
+      ${F.scenes.map(s => [s.rows[0], s.rows[1], s.rows[3]].map((r, i) => `<tr>${i === 0 ? `<td rowspan="3" class="h" style="font-size:26px;vertical-align:top">${s.name}<div class="muted" style="font-family:'Segoe UI';font-weight:400;font-size:17px;margin-top:4px">${s.desc}</div></td>` : ""}<td class="muted">${r[0]}</td><td class="n">${r[1]}</td><td class="n h" style="color:var(--amber);font-size:24px">${r[2]}</td></tr>`).join("")).join("")}
+      </table>
+    </div>`,
+  verdict: () => `
+    <div class="stage mid">
+      <div class="k in">Bilan</div>
+      <div class="h in" style="font-size:56px;margin:10px 0 34px;animation-delay:.15s">Pourquoi YOLOv8m + ByteTrack</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:28px">
+        ${[["Plus juste","35 passages sur 35, aucune erreur, contre 4 doubles comptages"],["Plus riche","le type de chaque véhicule : voiture, moto, bus, camion"],["Plus robuste","nuit, foule, ombres, caméra en mouvement"],["Plus utile","files d'attente, trajets et alertes par type de véhicule"]].map(([a,b],i)=>`
+        <div class="card ${i===0?"hi":""} in" style="animation-delay:${D(.5+i*.35)}"><div class="h" style="font-size:36px;color:var(--amber)">${a}</div><div style="font-size:24px;margin-top:8px">${b}</div></div>`).join("")}
+      </div>
+      <div class="in muted" style="font-size:24px;margin-top:34px;animation-delay:2.1s">La méthode classique reste plus rapide (${F.values.fps_c} contre ${F.values.fps_y} images/s) : une bonne référence, pas une solution.</div>
+    </div>`,
+  outro: () => `
+    <div class="stage" style="display:flex;flex-direction:column;justify-content:center">
+      <div>${tiles("MERCI", 100, 128, 164, 16, .1)}</div>
+      <div class="h in" style="font-size:44px;margin-top:40px;animation-delay:.9s">Vigie · comptage et suivi de véhicules</div>
+      <div class="in muted" style="font-size:26px;margin-top:12px;animation-delay:1.1s">Lamzouri Ishak · Amrani Ismail · 5IIR IAD Groupe 3 · Encadrante : Pr Houda Harkat</div>
+      <div class="white in" style="display:inline-block;width:auto;align-self:flex-start;margin-top:44px;padding:14px 22px;animation-delay:1.4s"><img src="img/logo_emsi.png" style="height:90px;display:block"></div>
+    </div>`,
+  sidevid: (k, t, sub, left, right) => scenes.side(k, t, sub)
+    .replace('background:#000"></div>', `background:#000;overflow:hidden"><video src="${left}" muted loop playsinline style="width:100%;height:100%;object-fit:contain"></video></div>`)
+    .replace('box-shadow:0 0 0 3px var(--amber)"></div>', `box-shadow:0 0 0 3px var(--amber);overflow:hidden"><video src="${right}" muted loop playsinline style="width:100%;height:100%;object-fit:contain"></video></div>`),
+  side: (k, t, sub) => `
+    <div class="stage" style="padding:40px 56px">
+      <div class="k">${k}</div>
+      <div class="h" style="font-size:44px;margin-top:6px">${t}</div>
+      <div style="position:absolute;top:168px;left:56px;width:728px;text-align:center" class="h"><span style="font-size:26px;color:var(--muted)">CLASSIQUE (MOG2)</span></div>
+      <div style="position:absolute;top:168px;left:816px;width:728px;text-align:center" class="h"><span style="font-size:26px;color:var(--amber)">YOLOv8m + BYTETRACK</span></div>
+      <div style="position:absolute;top:210px;left:56px;width:728px;height:410px;border-radius:10px;background:#000"></div>
+      <div style="position:absolute;top:210px;left:816px;width:728px;height:410px;border-radius:10px;background:#000;box-shadow:0 0 0 3px var(--amber)"></div>
+      <div style="position:absolute;left:56px;right:56px;top:650px;font-size:25px;line-height:1.45">${sub}</div>
+    </div>`,
+};
+function show(name, ...args) { document.getElementById("root").innerHTML = scenes[name](...args); }
+// les deux vidéos démarrent ensemble, une fois prêtes
+async function playAll() {
+  const vs = [...document.querySelectorAll("video")];
+  await Promise.all(vs.map(v => v.readyState >= 3 ? 0 : new Promise(r => v.addEventListener("canplay", r, { once: true }))));
+  vs.forEach(v => { v.currentTime = 0; v.play(); });
+  return vs.map(v => v.duration);
+}
+</script>
+</body></html>

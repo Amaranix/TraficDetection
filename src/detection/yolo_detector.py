@@ -18,6 +18,8 @@ COCO_VEHICLE_CLASSES: dict[int, str] = {
     5: "bus",
     7: "truck",
 }
+# Libellés affichés (ASCII : utilisables aussi dans les textes dessinés par OpenCV)
+CLASS_LABELS_FR: dict[str, str] = {"car": "voiture", "motorcycle": "moto", "bus": "bus", "truck": "camion", "vehicle": "vehicule"}
 
 
 @dataclass
@@ -68,8 +70,9 @@ class YOLODetector:
         self.classes = classes or list(COCO_VEHICLE_CLASSES.keys())
 
         # Chargement du modèle
-        self._model = YOLO(str(self.model_path))
-        self._model.to(device)
+        self._model = YOLO(str(self.model_path), task="detect")
+        if self.model_path.suffix == ".pt":  # les formats exportés (OpenVINO...) choisissent leur device à l'inférence
+            self._model.to(device)
 
     def detect(self, frame: np.ndarray) -> list[Detection]:
         """

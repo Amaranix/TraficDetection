@@ -1,0 +1,20 @@
+{
+  "video": "132849-754950619_medium.mp4",
+  "methode": "Comptage manuel sur l'image de balayage temporel de la ligne (rangée de pixels y = 0,5 empilée image par image, 960 px de large) puis vérification sur les images de la vidéo. Ligne de comptage sur toute la largeur.",
+  "ligne": {"start": [0.0, 0.5], "end": [1.0, 0.5]},
+  "tolerance": {"temps_s": 0.6, "position_px": 90},
+  "passages": [
+    {"t": 0.75, "x": 250, "sens": "OUT"}, {"t": 2.2, "x": 232, "sens": "OUT"}, {"t": 3.2, "x": 211, "sens": "OUT"},
+    {"t": 3.1, "x": 362, "sens": "OUT"}, {"t": 4.45, "x": 221, "sens": "OUT"}, {"t": 5.25, "x": 112, "sens": "OUT"},
+    {"t": 6.65, "x": 220, "sens": "OUT"}, {"t": 9.15, "x": 346, "sens": "OUT"}, {"t": 10.35, "x": 125, "sens": "OUT"},
+    {"t": 10.95, "x": 247, "sens": "OUT"}, {"t": 10.85, "x": 362, "sens": "OUT"}, {"t": 15.2, "x": 230, "sens": "OUT"},
+    {"t": 15.8, "x": 65, "sens": "OUT"}, {"t": 16.0, "x": 372, "sens": "OUT"},
+    {"t": 1.45, "x": 762, "sens": "IN"}, {"t": 2.65, "x": 592, "sens": "IN"}, {"t": 3.85, "x": 590, "sens": "IN"},
+    {"t": 4.8, "x": 622, "sens": "IN"}, {"t": 4.75, "x": 900, "sens": "IN"}, {"t": 5.2, "x": 765, "sens": "IN"},
+    {"t": 5.95, "x": 585, "sens": "IN"}, {"t": 7.35, "x": 620, "sens": "IN"}, {"t": 8.85, "x": 597, "sens": "IN"},
+    {"t": 9.75, "x": 575, "sens": "IN"}, {"t": 9.4, "x": 750, "sens": "IN"}, {"t": 10.45, "x": 892, "sens": "IN"},
+    {"t": 10.9, "x": 620, "sens": "IN"}, {"t": 10.45, "x": 740, "sens": "IN"}, {"t": 11.9, "x": 582, "sens": "IN"},
+    {"t": 11.95, "x": 745, "sens": "IN"}, {"t": 12.95, "x": 590, "sens": "IN"}, {"t": 13.1, "x": 892, "sens": "IN"},
+    {"t": 14.35, "x": 735, "sens": "IN"}, {"t": 14.6, "x": 587, "sens": "IN"}, {"t": 15.7, "x": 890, "sens": "IN"}
+  ]
+}

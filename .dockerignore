@@ -4,7 +4,8 @@ __pycache__/
 *.pyd
 *.egg-info/
 .eggs/
-dist/
+**/dist/
+**/node_modules/
 build/
 .git/
 .pytest_cache/
@@ -14,8 +15,9 @@ build/
 venv/
 *.ipynb
 notebooks/
-data/output/
-data/validation/
+data/
+models/
+graphify-out/
 tests/
 docs/
 .github/

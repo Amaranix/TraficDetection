@@ -1,0 +1,142 @@
+{
+  "values": {
+    "fps_c": "7,5",
+    "fps_y": "1,1",
+    "dur_c": "54 s",
+    "dur_y": "6 min 24 s"
+  },
+  "eval": {
+    "classical": {
+      "detectes": 39,
+      "vp": 35,
+      "fp": 4,
+      "fn": 0,
+      "precision": 0.897,
+      "rappel": 1.0,
+      "f1": 0.946,
+      "ecart_total_pct": 11.4,
+      "in": 23,
+      "out": 16,
+      "par_type": {
+        "vehicle": 39
+      },
+      "images_par_s": 5.1,
+      "duree_s": 79.1
+    },
+    "yolo": {
+      "detectes": 35,
+      "vp": 35,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "rappel": 1.0,
+      "f1": 1.0,
+      "ecart_total_pct": 0.0,
+      "in": 21,
+      "out": 14,
+      "par_type": {
+        "truck": 3,
+        "car": 32
+      },
+      "images_par_s": 1.3,
+      "duree_s": 314.4
+    }
+  },
+  "scenes": [
+    {
+      "name": "Carrefour de nuit",
+      "desc": "Shibuya, 6 s, lumières et foule",
+      "image": "scene_nuit.png",
+      "rows": [
+        [
+          "Ce que montre l'image",
+          "la plupart des véhicules ignorés",
+          "voitures et bus détectés"
+        ],
+        [
+          "Passages comptés",
+          "6",
+          "12"
+        ],
+        [
+          "Objets suivis par seconde (moyenne)",
+          "1,7",
+          "12,3"
+        ],
+        [
+          "Types reconnus",
+          "aucun",
+          "11 voitures, 1 bus"
+        ]
+      ]
+    },
+    {
+      "name": "Carrefour de jour",
+      "desc": "Shibuya, 10 s accélérées, bus et foule",
+      "image": "scene_jour.png",
+      "rows": [
+        [
+          "Ce que montre l'image",
+          "foule et façades prises pour des véhicules",
+          "seuls les véhicules sont suivis"
+        ],
+        [
+          "Passages comptés",
+          "49",
+          "20"
+        ],
+        [
+          "Objets suivis par seconde (moyenne)",
+          "17,0",
+          "8,5"
+        ],
+        [
+          "Types reconnus",
+          "aucun",
+          "13 voitures, 6 bus, 1 camion"
+        ]
+      ]
+    },
+    {
+      "name": "Pont embouteillé",
+      "desc": "drone en mouvement, 9,3 s, trafic dense",
+      "image": "scene_pont.png",
+      "rows": [
+        [
+          "Ce que montre l'image",
+          "immeubles et arbres détectés",
+          "voitures et camions du pont détectés"
+        ],
+        [
+          "Passages comptés",
+          "10",
+          "24"
+        ],
+        [
+          "Objets suivis par seconde (moyenne)",
+          "14,5",
+          "18,3"
+        ],
+        [
+          "Types reconnus",
+          "aucun",
+          "22 voitures, 2 camions"
+        ]
+      ]
+    }
+  ],
+  "sessions": {
+    "1": "ef56637b2503",
+    "2": "d3301f7634e1",
+    "3": "8f86e13ddd9c",
+    "4": "761648ae4370",
+    "5": "9155f48e5242",
+    "6": "bc325de414a3",
+    "7": "6753e6e2a2fc",
+    "8": "11609bbe1de0"
+  },
+  "check_autoroute_ui": {
+    "classical": 39,
+    "yolo": 35
+  }
+}

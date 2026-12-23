@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Fiche technique : Vigie</title>
+<style>
+  @page { size: A4; margin: 9mm 12mm; }
+  * { box-sizing: border-box; }
+  body { font: 8.6pt/1.33 "Segoe UI", Arial, sans-serif; color: #16181B; margin: 0; }
+  h1 { font-size: 16pt; margin: 0; color: #0B0B0D; }
+  .sub { color: #4B5057; margin: 1pt 0 6pt; font-size: 8.5pt; }
+  h2 { font-size: 10.5pt; margin: 7pt 0 3pt; padding-bottom: 2pt; border-bottom: 1.5pt solid #2A2D31; break-after: avoid; }
+  p { margin: 0 0 3pt; }
+  ul, ol { margin: 0 0 3pt; padding-left: 14pt; }
+  li { margin: 0 0 1.5pt; }
+  table { width: 100%; border-collapse: collapse; font-size: 8.2pt; margin-bottom: 3pt; }
+  th, td { border: 0.5pt solid #C9CCD1; padding: 2.5pt 4.5pt; text-align: left; vertical-align: top; }
+  th { background: #2A2D31; color: #fff; font-weight: 600; }
+  tr { break-inside: avoid; }
+  td:first-child { font-weight: 600; white-space: nowrap; }
+  .arch { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5pt; margin: 3pt 0 4pt; }
+  .arch div { border: 1pt solid #2A2D31; padding: 4pt 6pt; break-inside: avoid; }
+  .arch b { display: block; font-size: 9pt; }
+  .flow { background: #F1F2F4; border: 0.5pt solid #C9CCD1; padding: 4pt 7pt; margin: 3pt 0; font-size: 8.4pt; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10pt; }
+  code { font-family: Consolas, monospace; font-size: 8pt; }
+</style>
+</head>
+<body>
+
+<h1>Vigie : analyse du trafic routier par vision par ordinateur</h1>
+<p class="sub">Fiche technique. Amrani Ismail et Lamzouri Ishak, EMSI, 5IIR IA &amp; Data, groupe G3.</p>
+
+<p><b>Objectif.</b> Transformer une vidéo de circulation (caméra fixe) en données de trafic, sans capteur ni calibration, sur un ordinateur sans GPU : comptage par ligne, sens et type de véhicule, vitesse estimée, congestion, files d'attente aux feux, trajets origine-destination, alertes. Plaques et piétons sont floutés (RGPD).</p>
+
+<h2>1. Modèles d'IA</h2>
+<table>
+  <tr><th style="width:17%">Modèle</th><th style="width:33%">Rôle et utilisation</th><th>Pourquoi ce choix</th></tr>
+  <tr><td>YOLOv8m<br>(Ultralytics 8.3)</td><td>Détecte et classe dans chaque image : voiture, moto, bus, camion (et piétons pour le floutage). Pré-entraîné sur COCO, utilisé sans réentraînement.</td><td>Détecteur en une passe, rapide. Version <b>m</b> retenue après mesure : la version <b>n</b> est 4× plus rapide mais ne trouve qu'un tiers des véhicules (4,4 contre 12,9 par image) et confond bus et voitures.</td></tr>
+  <tr><td>ByteTrack<br>(supervision 0.25)</td><td>Suit chaque véhicule d'une image à l'autre et lui donne un identifiant stable. Classe stabilisée par un vote pondéré (surface × confiance) sur 30 images.</td><td>Rapide sur processeur, sans réseau de ré-identification (contrairement à DeepSORT ou BoT-SORT), et raccroche un véhicule masqué un instant.</td></tr>
+</table>
+
+<p style="margin-top:3pt"><b>Méthode classique du cahier des charges</b> (sujet 21), au choix dans l'interface : soustraction de fond <b>MOG2</b> (OpenCV) → morphologie et <b>contours</b> → <b>centroïdes</b> → suivi par <b>distance</b> → comptage sur la ligne. Sans apprentissage profond ni type de véhicule ; sert de référence de comparaison avec YOLO.</p>
+
+<h2>2. Technologies</h2>
+<table>
+  <tr><th style="width:17%">Couche</th><th style="width:30%">Technologies</th><th>Utilisation</th></tr>
+  <tr><td>Vision</td><td>OpenCV, NumPy, PyTorch 2.6, ffmpeg</td><td>Lecture vidéo et redimensionnement (960 px), géométrie, dessin des annotations ; réencodage H.264 pour la lecture dans le navigateur.</td></tr>
+  <tr><td>Backend</td><td>Python 3.13, FastAPI, Uvicorn</td><td>API REST : envoi de vidéos, file d'analyses, résultats, téléchargements (avec lecture partielle de la vidéo).</td></tr>
+  <tr><td>Données</td><td>SQLite (mode WAL), Pydantic + YAML, pandas + openpyxl</td><td>Sessions, passages, mesures, alertes ; configuration validée ; rapport Excel.</td></tr>
+  <tr><td>Interface</td><td>React 19, TypeScript, Vite, Recharts, SVG</td><td>Tableau des analyses, éditeur de lignes et de zones sur l'image, suivi en direct, résultats, comparaison.</td></tr>
+  <tr><td>Qualité</td><td>pytest (41 tests, 91 %), Ruff, ESLint, GitHub Actions</td><td>Tests avec détecteur simulé (sans GPU), analyse statique, intégration continue.</td></tr>
+  <tr><td>Déploiement</td><td>Docker multi-étapes, Docker Compose</td><td>Une image : compilation de l'interface puis API Python ; variantes CPU et GPU.</td></tr>
+</table>
+
+<h2>3. Architecture</h2>
+<div class="arch">
+  <div><b>Interface web</b>React + TypeScript. On dessine les lignes et les zones sur la première image, on lance, on suit en direct, on explore les résultats.</div>
+  <div><b>API FastAPI</b>Reçoit les vidéos, gère la file (une analyse à la fois), lance un processus par analyse, sert les résultats et l'interface compilée.</div>
+  <div><b>Moteur d'analyse</b>Processus Python séparé : continue si le navigateur est fermé, ne bloque pas l'API. Écrit dans SQLite et dans <code>data/output/&lt;analyse&gt;/</code>.</div>
+</div>
+<div class="flow"><b>Pipeline, pour chaque image :</b> lecture (OpenCV) → détection (YOLOv8m) → filtre de taille et de zone → suivi (ByteTrack) → comptage par ligne → vitesse, congestion, files d'attente, alertes → floutage → annotation → base de données, vidéo, CSV, JSON.</div>
+
+<h2>4. Ce qui a été réalisé et comment</h2>
+<div class="cols">
+<div>
+<ul>
+  <li><b>Comptage par ligne virtuelle</b> : signe du produit vectoriel <code>(point − P1) × (P2 − P1)</code> sur le bas de la boîte ; un changement de signe entre deux images est un passage, avec son sens. Compté seulement entre les deux extrémités, avec un délai anti-double comptage.</li>
+  <li><b>Vitesse sans calibration</b> : la longueur connue du véhicule sert de règle (voiture 4,5 m, bus 12 m…) ; lissée sur 15 images, bornée de 5 à 160 km/h, affichée « ≈ » (environ 25 % d'écart). Calibration par homographie en option.</li>
+  <li><b>Congestion</b> : chaque seconde, nombre de véhicules, occupation et vitesse donnent fluide, dense ou bouché.</li>
+</ul>
+</div>
+<div>
+<ul>
+  <li><b>Files d'attente aux feux</b> : véhicules à l'arrêt dans une zone dessinée, et durée de chaque attente.</li>
+  <li><b>Trajets origine-destination</b> : première puis dernière ligne franchie par chaque véhicule, en matrice.</li>
+  <li><b>Alertes</b> : excès de vitesse, contresens, bouchon de plus de 10 s.</li>
+  <li><b>Interface</b> : file d'analyses, recherche d'événements avec saut dans la vidéo, comparaison de deux analyses, exports (vidéo, CSV, JSON, Excel), mode clair et sombre.</li>
+  <li><b>Confidentialité</b> : aucune plaque lue ; plaques et piétons floutés à l'écran et dans la vidéo.</li>
+</ul>
+</div>
+</div>
+
+<h2>5. Performances et limites</h2>
+<p>Environ <b>2 images/s</b> sur un Intel i5-8265U sans GPU (OpenVINO testé : aucun gain, écarté). Limites : vitesse estimée et non vérifiée sur une mesure de référence ; précision du comptage pas encore mesurée sur un comptage manuel ; trajets origine-destination sous-estimés quand un véhicule change d'identifiant ; plus de détections manquées la nuit ou sous la pluie.</p>
+
+</body>
+</html>

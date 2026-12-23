@@ -6,8 +6,8 @@ sur lequel se trouve le centroïde d'un véhicule.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 from collections import defaultdict
+from dataclasses import dataclass, field
 
 import numpy as np
 
@@ -22,6 +22,7 @@ class CrossingEvent:
     class_name: str
     direction: str  # "IN" ou "OUT"
     position: tuple[float, float]  # coordonnées du centroïde au moment du franchissement
+    line_name: str = ""
 
 
 @dataclass
@@ -43,6 +44,17 @@ class CounterState:
             cls: dict(dirs) for cls, dirs in self.counts.items()
         }
 
+    @classmethod
+    def merged(cls, states: list[CounterState]) -> CounterState:
+        """Additionne les compteurs de plusieurs lignes (événements de la frame courante inclus)."""
+        out = cls()
+        for state in states:
+            for cls_name, dirs in state.counts.items():
+                for direction, n in dirs.items():
+                    out.counts[cls_name][direction] += n
+            out.events.extend(state.events)
+        return out
+
 
 class LineCounter:
     """
@@ -56,7 +68,9 @@ class LineCounter:
         frame_width: int,
         frame_height: int,
         cooldown_frames: int = 5,
+        name: str = "Ligne 1",
     ) -> None:
+        self.name = name
         # Convertir les coordonnées normalisées en pixels
         self.p1 = np.array([line_start[0] * frame_width, line_start[1] * frame_height])
         self.p2 = np.array([line_end[0] * frame_width, line_end[1] * frame_height])
@@ -72,6 +86,11 @@ class LineCounter:
 
         self.state = CounterState()
 
+    @property
+    def in_direction(self) -> np.ndarray:
+        """Vecteur unitaire pointant vers le côté « IN » de la ligne (pour le dessin)."""
+        return self._normal / np.linalg.norm(self._normal)
+
     def update(self, tracks: list[Track], frame_idx: int) -> CounterState:
         """
         Met à jour les compteurs avec les tracks de la frame courante.
@@ -85,6 +104,9 @@ class LineCounter:
             vec_to_point = centroid - self.p1
             cross = float(vec_to_point[0] * self._line_vec[1] - vec_to_point[1] * self._line_vec[0])
             current_sign = np.sign(cross)
+            if current_sign == 0:
+                # Pile sur la ligne : on garde le côté précédent, le passage sera compté à la frame suivante
+                continue
 
             track_id = track.track_id
 
@@ -94,8 +116,11 @@ class LineCounter:
 
             prev_sign = self._prev_side[track_id]
 
+            # Position le long du segment : hors de [0, 1], le véhicule passe à côté de la ligne
+            t = float(np.dot(vec_to_point, self._line_vec) / np.dot(self._line_vec, self._line_vec))
+
             # Franchissement détecté
-            if prev_sign != 0 and current_sign != 0 and prev_sign != current_sign:
+            if prev_sign != 0 and current_sign != 0 and prev_sign != current_sign and 0.0 <= t <= 1.0:
                 last_frame = self._last_counted_frame.get(track_id, -999)
                 if frame_idx - last_frame < self.cooldown_frames:
                     self._prev_side[track_id] = current_sign
@@ -115,6 +140,7 @@ class LineCounter:
                     class_name=track.class_name,
                     direction=direction,
                     position=(float(cx), float(cy)),
+                    line_name=self.name,
                 )
                 self.state.events.append(event)
 

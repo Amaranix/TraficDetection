@@ -1,0 +1,37 @@
+"""Captures d'écran de l'interface pour le rapport et la présentation."""
+from playwright.sync_api import sync_playwright
+BASE = "http://127.0.0.1:8095"
+IMG = r"C:\Users\user\Desktop\Soutenance_Vigie\sources\img"
+with sync_playwright() as p:
+    b = p.chromium.launch(channel="chrome")
+    page = b.new_context(viewport={"width": 1440, "height": 900}, device_scale_factor=1.25, color_scheme="light").new_page()
+    page.set_default_timeout(60000)
+    page.goto(BASE + "/"); page.wait_for_timeout(4000)
+    page.screenshot(path=IMG + r"\ecran_tableau.png")
+    page.goto(BASE + "/nouvelle"); page.wait_for_timeout(1500)
+    page.get_by_text("carrefour_jour.mp4").first.click()
+    page.get_by_text("Lignes de comptage").first.wait_for(); page.wait_for_timeout(1500)
+    n = page.get_by_label("Nom de la ligne").first; n.fill("Ouest")
+    svg = page.locator(".canvas svg"); bb = svg.bounding_box()
+    P = lambda x, y: (bb["x"] + x * bb["width"], bb["y"] + y * bb["height"])
+    page.mouse.move(*P(.7, .55)); page.mouse.down(); page.mouse.move(*P(.7, .85), steps=20); page.mouse.up(); page.wait_for_timeout(500)
+    page.get_by_label("Nom de la ligne").nth(1).fill("Est")
+    page.get_by_role("button", name="Zone d'attente").click()
+    for x, y in [(.22, .4), (.45, .4), (.45, .6), (.22, .6)]:
+        page.mouse.click(*P(x, y)); page.wait_for_timeout(200)
+    page.keyboard.press("Enter"); page.wait_for_timeout(800)
+    page.get_by_label("Nom de la zone").first.fill("Arrêt de bus"); page.wait_for_timeout(500)
+    page.evaluate("window.scrollTo(0, 0)"); page.wait_for_timeout(500)
+    page.screenshot(path=IMG + r"\ecran_editeur.png")
+    page.goto(BASE + "/"); page.wait_for_timeout(1500)
+    page.locator("tr[aria-label^='Analyse 6,']").click(); page.wait_for_timeout(3500)
+    page.screenshot(path=IMG + r"\ecran_resultats.png")
+    page.mouse.wheel(0, 700); page.wait_for_timeout(1500)
+    page.screenshot(path=IMG + r"\ecran_graphiques.png")
+    page.goto(BASE + "/"); page.wait_for_timeout(1500)
+    page.locator("tr[aria-label^='Analyse 2,']").click(); page.wait_for_timeout(3000)
+    page.get_by_role("tab", name="Événements").click(); page.wait_for_timeout(1500)
+    page.locator("tr.link").nth(3).click(); page.wait_for_timeout(3000)
+    page.screenshot(path=IMG + r"\ecran_evenements.png")
+    page.get_by_role("tab", name="Trajets").click(); page.wait_for_timeout(1500)
+    b.close()

@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Fiche technique : Vigie</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm; }
+  * { box-sizing: border-box; }
+  body { font: 10pt/1.45 "Segoe UI", Arial, sans-serif; color: #16181B; margin: 0; }
+  h1 { font-size: 20pt; margin: 0 0 2pt; color: #0B0B0D; }
+  .sub { color: #4B5057; margin: 0 0 10pt; }
+  h2 { font-size: 13pt; margin: 16pt 0 6pt; padding-bottom: 3pt; border-bottom: 2pt solid #2A2D31; break-after: avoid; }
+  h3 { font-size: 10.5pt; margin: 10pt 0 4pt; break-after: avoid; }
+  p, li { margin: 0 0 4pt; }
+  ul { margin: 0 0 6pt; padding-left: 16pt; }
+  table { width: 100%; border-collapse: collapse; margin: 4pt 0 8pt; font-size: 9pt; }
+  th, td { border: 0.6pt solid #C9CCD1; padding: 4pt 6pt; text-align: left; vertical-align: top; }
+  th { background: #2A2D31; color: #fff; font-weight: 600; }
+  tr { break-inside: avoid; }
+  td:first-child { font-weight: 600; }
+  .tech td:first-child { white-space: nowrap; }
+  .newpage { break-before: page; }
+  .box { border: 1pt solid #C9CCD1; background: #F3F4F5; padding: 6pt 9pt; margin: 6pt 0 8pt; break-inside: avoid; }
+  .qa { break-inside: avoid; margin-bottom: 7pt; }
+  .qa b { display: block; }
+  code { font-family: Consolas, monospace; font-size: 9pt; background: #EEF0F2; padding: 0 2pt; }
+  .meta { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6pt; margin: 6pt 0 4pt; }
+  .meta div { border: 1pt solid #C9CCD1; padding: 5pt 7pt; }
+  .meta strong { display: block; font-size: 13pt; }
+  .meta span { color: #4B5057; font-size: 8.5pt; }
+</style>
+</head>
+<body>
+
+<h1>Vigie : analyse du trafic routier par vision par ordinateur</h1>
+<p class="sub">Fiche technique pour entretien. Amrani Ismail et Lamzouri Ishak, EMSI, 5IIR IA &amp; Data, groupe G3.</p>
+
+<div class="meta">
+  <div><strong>~3 800</strong><span>lignes de code (Python + TypeScript)</span></div>
+  <div><strong>41</strong><span>tests automatisés, 91 % de couverture</span></div>
+  <div><strong>~2 img/s</strong><span>sur un i5-8265U, sans GPU</span></div>
+  <div><strong>4</strong><span>types : voiture, moto, bus, camion</span></div>
+</div>
+
+<h2>1. Le projet en 30 secondes</h2>
+<p><b>Problème.</b> Compter le trafic se fait aujourd'hui à la main (coûteux, ponctuel) ou avec des capteurs physiques à installer (boucles, radars). Or beaucoup de routes sont déjà filmées.</p>
+<p><b>Solution.</b> Vigie transforme une vidéo de circulation filmée par une caméra fixe en données de trafic : comptage par ligne, par sens et par type de véhicule, vitesse estimée, niveau de congestion, files d'attente aux feux, trajets origine-destination et alertes (excès de vitesse, contresens, bouchon). Tout se règle en dessinant sur l'image, et les résultats s'explorent dans une interface web.</p>
+<p><b>Ce qui le distingue.</b></p>
+<ul>
+  <li>Fonctionne sur <b>n'importe quelle vidéo sans calibration</b> : la vitesse est estimée à partir de la taille connue des véhicules.</li>
+  <li>Tourne sur un <b>ordinateur portable sans GPU</b>.</li>
+  <li><b>Respect de la vie privée par défaut</b> : plaques et piétons floutés, aucune plaque lue (RGPD).</li>
+</ul>
+
+<h2>2. Architecture</h2>
+<div class="box">
+  <b>Interface web</b> (React) &rarr; <b>API</b> (FastAPI) &rarr; lance un <b>processus d'analyse</b> par vidéo &rarr; le processus écrit dans <b>SQLite</b> et dans des fichiers &rarr; l'API relit la base et sert les résultats à l'interface.
+</div>
+<p><b>Pipeline d'analyse, pour chaque image :</b></p>
+<ol>
+  <li><b>Lecture</b> (OpenCV) et redimensionnement à 960 px de large.</li>
+  <li><b>Détection</b> (YOLOv8m) des véhicules et des piétons.</li>
+  <li><b>Filtrage</b> : boîtes trop petites et objets hors de la zone analysée écartés.</li>
+  <li><b>Suivi</b> (ByteTrack) : un identifiant stable par véhicule, classe stabilisée par vote.</li>
+  <li><b>Comptage</b> des franchissements de chaque ligne, avec le sens.</li>
+  <li><b>Mesures</b> : vitesse, congestion, files d'attente, alertes.</li>
+  <li><b>Floutage</b> puis annotation de l'image.</li>
+  <li><b>Écriture</b> : base de données, vidéo annotée, CSV, JSON, carte de chaleur.</li>
+</ol>
+
+<h2 class="newpage">3. Technologies : pourquoi elles et pas d'autres</h2>
+
+<h3>Intelligence artificielle et vision</h3>
+<table class="tech">
+  <tr><th style="width:18%">Choix</th><th style="width:32%">Rôle</th><th>Pourquoi lui, et pas les alternatives</th></tr>
+  <tr><td>YOLOv8m<br>(Ultralytics 8.3)</td><td>Détecter et classer les véhicules dans chaque image.</td><td>Détecteur en une seule passe, rapide, pré-entraîné sur COCO (qui contient déjà voiture, moto, bus, camion) : pas besoin d'annoter un jeu de données. Version <b>m</b> plutôt que <b>n</b> : mesuré sur notre vidéo, <b>n</b> est 4 fois plus rapide (10,7 contre 2,5 img/s) mais ne trouve qu'un tiers des véhicules (4,4 contre 12,9 par image) et confondait bus et voitures. RT-DETR : plus précis mais trop lent sur processeur. SSD MobileNet : rapide mais nettement moins précis.</td></tr>
+  <tr><td>ByteTrack<br>(supervision 0.25)</td><td>Suivre chaque véhicule d'une image à l'autre avec un identifiant stable.</td><td>Rapide sur processeur et sans modèle de ré-identification (ReID). Il garde aussi les détections peu sûres pour raccrocher un véhicule masqué un instant. DeepSORT et BoT-SORT demandent un réseau ReID supplémentaire : trop lents sur CPU pour un gain faible sur des véhicules.</td></tr>
+  <tr><td>OpenCV</td><td>Lire la vidéo, dessiner, transformations géométriques.</td><td>Référence du domaine, rapide (C++), couvre lecture vidéo, dessin et homographie en une seule bibliothèque.</td></tr>
+  <tr><td>PyTorch 2.6</td><td>Moteur d'exécution du modèle YOLO.</td><td>Requis par Ultralytics. <b>OpenVINO</b> (optimisation Intel) a été testé en FP32 et en INT8 : aucun gain réel sur notre processeur (2,0 à 2,6 img/s contre 2,2 à 3,1), donc écarté pour ne pas ajouter de complexité.</td></tr>
+  <tr><td>ffmpeg<br>(imageio-ffmpeg)</td><td>Réencoder la vidéo annotée en H.264.</td><td>Le codec mp4v produit par OpenCV n'est pas lu par les navigateurs. imageio-ffmpeg fournit un ffmpeg prêt à l'emploi, sans installation système.</td></tr>
+</table>
+
+<h3>Backend</h3>
+<table class="tech">
+  <tr><th style="width:18%">Choix</th><th style="width:32%">Rôle</th><th>Pourquoi lui, et pas les alternatives</th></tr>
+  <tr><td>Python 3.13</td><td>Langage du moteur et de l'API.</td><td>Écosystème de référence en IA. Un seul langage côté serveur pour le modèle et l'API.</td></tr>
+  <tr><td>FastAPI</td><td>API REST : vidéos, file d'analyses, résultats, fichiers.</td><td>Validation automatique des requêtes avec Pydantic (déjà utilisé pour la configuration), documentation OpenAPI générée, envoi de fichiers avec lecture partielle (avance rapide dans la vidéo). Flask : validation à écrire soi-même. Django : trop lourd (ORM, administration) pour une API.</td></tr>
+  <tr><td>Un processus par analyse<br>+ file d'attente</td><td>Exécuter les analyses en arrière-plan, une à la fois.</td><td>L'analyse sature le processeur pendant des minutes : dans un processus séparé, elle ne bloque pas l'API, continue si le navigateur est fermé, et un plantage n'emporte pas le serveur. Une seule à la fois, car deux en parallèle se partageraient le même processeur sans aller plus vite. Celery + Redis : utile sur plusieurs machines, surdimensionné ici.</td></tr>
+  <tr><td>SQLite (mode WAL)</td><td>Sessions, passages, mesures, alertes, attentes.</td><td>Aucun serveur à installer, un seul fichier. Le mode WAL permet à l'API de lire pendant que l'analyse écrit. PostgreSQL : inutile pour un seul poste ; la migration reste possible si l'outil gère un jour beaucoup de caméras.</td></tr>
+  <tr><td>Pydantic + YAML</td><td>Configuration (modèle, lignes, zones, seuils).</td><td>Fichier lisible par un humain, et validé : une erreur (zone à 2 points, coordonnée hors image) est refusée avec un message clair au lieu de planter en cours d'analyse.</td></tr>
+  <tr><td>pandas + openpyxl</td><td>Rapport Excel.</td><td>Les analystes travaillent sur Excel ; pandas écrit les feuilles en quelques lignes.</td></tr>
+</table>
+
+<h3>Interface web</h3>
+<table class="tech">
+  <tr><th style="width:18%">Choix</th><th style="width:32%">Rôle</th><th>Pourquoi lui, et pas les alternatives</th></tr>
+  <tr><td>React 19 + TypeScript</td><td>Interface : tableau des analyses, éditeur, résultats, comparaison.</td><td>Composants réutilisables et typage strict : les types des données de l'API sont vérifiés à la compilation. <b>Streamlit</b> (première version) ne permettait pas de dessiner sur l'image et relançait tout le script à chaque clic. <b>Next.js</b> : ajoute un serveur Node en plus de FastAPI, sans besoin de rendu côté serveur ici.</td></tr>
+  <tr><td>Vite</td><td>Outil de développement et de compilation.</td><td>Démarrage et rechargement quasi instantanés ; produit des fichiers statiques que FastAPI sert directement : un seul serveur à déployer.</td></tr>
+  <tr><td>SVG</td><td>Éditeur de lignes et de zones sur l'image.</td><td>Formes vectorielles cliquables et déplaçables, nettes à toute taille, sans bibliothèque de dessin.</td></tr>
+  <tr><td>Recharts</td><td>Graphiques.</td><td>Bibliothèque React déclarative et légère, suffisante pour barres, aires et courbes.</td></tr>
+</table>
+
+<h3>Qualité et déploiement</h3>
+<table class="tech">
+  <tr><th style="width:18%">Choix</th><th style="width:32%">Rôle</th><th>Pourquoi</th></tr>
+  <tr><td>pytest</td><td>41 tests, 91 % de couverture.</td><td>Les tests utilisent un détecteur simulé : ils vérifient toute la logique (comptage, vitesse, files, API) en quelques secondes, sans modèle ni GPU.</td></tr>
+  <tr><td>Ruff, ESLint</td><td>Analyse statique du code.</td><td>Ruff remplace plusieurs outils Python et s'exécute en une fraction de seconde.</td></tr>
+  <tr><td>GitHub Actions</td><td>Intégration continue.</td><td>À chaque envoi : lint et tests Python, lint et compilation de l'interface.</td></tr>
+  <tr><td>Docker (multi-étapes)</td><td>Installation en une commande.</td><td>Une étape compile l'interface avec Node, la suivante ne garde que Python : image finale sans Node. Variante GPU avec la même image, en changeant seulement la version de PyTorch.</td></tr>
+</table>
+
+<h2>4. Les algorithmes à savoir expliquer</h2>
+
+<h3>Comptage par ligne virtuelle</h3>
+<ul>
+  <li>Le point suivi est le <b>bas de la boîte</b> : c'est le contact avec le sol, donc la perspective le déforme moins que le centre de la boîte.</li>
+  <li>Le signe du <b>produit vectoriel 2D</b> <code>(point - P1) × (P2 - P1)</code> indique de quel côté de la ligne se trouve le véhicule. Un changement de signe entre deux images signifie un franchissement ; le signe final donne le sens (IN ou OUT).</li>
+  <li>Le franchissement n'est compté que s'il a lieu <b>entre les deux extrémités</b> du segment, sinon deux lignes voisines compteraient les mêmes véhicules.</li>
+  <li>Un <b>délai minimal</b> par véhicule évite le double comptage quand un véhicule oscille sur la ligne.</li>
+</ul>
+
+<h3>Estimation de la vitesse sans calibration</h3>
+<ul>
+  <li>On connaît la taille moyenne réelle de chaque type : voiture 4,5 m, moto 2,1 m, bus 12 m, camion 8 m.</li>
+  <li>Si un véhicule avance de N fois sa propre longueur à l'image, il a parcouru N fois sa longueur réelle. La perspective se règle d'elle-même, puisqu'un véhicule lointain est aussi plus petit à l'image.</li>
+  <li>La mesure est lissée sur 15 images. En dessous de 5 km/h, le véhicule est considéré à l'arrêt ; au-dessus de 160 km/h, la mesure est rejetée comme aberrante.</li>
+  <li>Précision estimée : environ 20 à 30 %, d'où l'affichage « ≈ ». Une <b>calibration précise par homographie</b> (4 coins d'un rectangle au sol aux dimensions connues) reste possible pour une vidéo donnée.</li>
+</ul>
+
+<h3>Classe stable par vote</h3>
+<p>Un bus vu de loin ou en partie caché est souvent détecté comme une voiture. Chaque véhicule garde donc ses 30 dernières détections, et sa classe est celle qui pèse le plus, pondérée par <b>surface × confiance</b> : les vues proches et nettes comptent davantage. Un premier vote simple sur toute la vie du suivi gardait une mauvaise classe quand un bus récupérait l'identifiant d'une voiture ; d'où la fenêtre limitée à 30 images.</p>
+
+<h3>Congestion, files d'attente, origine-destination</h3>
+<ul>
+  <li><b>Congestion</b>, chaque seconde : nombre de véhicules, occupation (surface des véhicules / surface de la zone), vitesse moyenne. Résultat : fluide, dense ou bouché, avec une alerte après 10 s de bouchon.</li>
+  <li><b>Files d'attente</b> : véhicules à l'arrêt dans une zone dessinée avant un feu, et durée de chaque arrêt (les arrêts de moins d'une seconde sont ignorés).</li>
+  <li><b>Origine-destination</b> : pour chaque véhicule, première ligne franchie puis dernière ligne franchie, ce qui donne une matrice des trajets.</li>
+</ul>
+
+<h2>5. Difficultés rencontrées et solutions</h2>
+<table>
+  <tr><th style="width:38%">Problème</th><th>Solution</th></tr>
+  <tr><td>Bus classés comme voitures</td><td>Modèle <b>m</b> au lieu de <b>n</b>, puis vote de classe pondéré sur 30 images.</td></tr>
+  <tr><td>Vitesses absurdes (7 ou 530 km/h)</td><td>Lissage sur 15 images, bornes 5 à 160 km/h, puis estimation par la taille des véhicules.</td></tr>
+  <tr><td>Calibration impossible pour des vidéos toujours différentes</td><td>Estimation automatique par taille de véhicule ; homographie en option.</td></tr>
+  <tr><td>Interface bloquée pendant l'analyse</td><td>Analyse dans un processus séparé, interface qui lit la base.</td></tr>
+  <tr><td>Vidéo annotée illisible dans le navigateur</td><td>Réencodage H.264 avec ffmpeg.</td></tr>
+  <tr><td>Bibliothèques incompatibles avec Python 3.13 (torch, numpy, OpenVINO)</td><td>Versions épinglées et testées ; OpenVINO mesuré puis écarté.</td></tr>
+  <tr><td>Bugs de comptage : véhicule pile sur la ligne jamais compté, véhicule compté sur le prolongement d'une ligne</td><td>Côté précédent conservé ; test « entre les deux extrémités » du segment. Chaque cas couvert par un test.</td></tr>
+</table>
+
+<h2>6. Limites, à reconnaître honnêtement</h2>
+<ul>
+  <li><b>Vitesse</b> : estimation, non vérifiée sur une mesure de référence.</li>
+  <li><b>Précision du comptage</b> : l'objectif d'au plus 5 % d'écart avec un comptage manuel n'a pas encore été mesuré sur une vidéo de validation.</li>
+  <li><b>Lenteur sur processeur</b> : environ 2 images/s, donc une minute de vidéo à 30 images/s demande environ 15 minutes. Un GPU change complètement la donne.</li>
+  <li><b>Matrice origine-destination</b> : un véhicule qui change d'identifiant en route (masqué par un bus) perd son trajet ; elle sous-estime donc les trajets.</li>
+  <li><b>Floutage des plaques</b> : il porte sur la zone où se trouve normalement la plaque, sans détecteur de plaques dédié.</li>
+  <li><b>Nuit, pluie, caméra qui bouge</b> : plus de détections manquées.</li>
+</ul>
+
+<h2>7. Questions probables et réponses courtes</h2>
+
+<div class="qa"><b>Pourquoi YOLO plutôt qu'un autre détecteur ?</b>Une seule passe, donc rapide ; pré-entraîné sur COCO qui contient déjà nos quatre types de véhicules ; bon compromis précision / vitesse sur processeur. On a mesuré n contre m pour choisir.</div>
+<div class="qa"><b>Pourquoi ne pas avoir entraîné votre propre modèle ?</b>Le modèle pré-entraîné suffisait pour nos classes. Un réentraînement demande un jeu de données annoté avec une licence adaptée et un GPU ; c'est la piste prioritaire pour améliorer la distinction bus / camion / voiture.</div>
+<div class="qa"><b>Quelle différence entre détection et suivi ?</b>La détection trouve les véhicules dans une image isolée. Le suivi relie ces détections dans le temps pour donner un identifiant par véhicule ; sans lui, on ne peut ni compter un passage une seule fois ni mesurer une vitesse.</div>
+<div class="qa"><b>Comment évitez-vous de compter deux fois le même véhicule ?</b>Identifiant stable par le suivi, comptage seulement au changement de côté de la ligne, et délai minimal par véhicule.</div>
+<div class="qa"><b>Comment mesurez-vous la vitesse sans connaître les distances réelles ?</b>Avec la longueur moyenne connue de chaque type de véhicule comme règle (voir section 4). C'est une estimation à environ 25 %, affichée comme telle.</div>
+<div class="qa"><b>Pourquoi FastAPI et pas Flask ou Django ?</b>Validation automatique avec Pydantic, documentation générée, bon support des fichiers ; Django est trop lourd pour une simple API.</div>
+<div class="qa"><b>Pourquoi un processus séparé et pas des threads ?</b>L'analyse est très gourmande en calcul : en Python, le verrou global (GIL) limite les threads pour ce type de travail, et un processus séparé isole aussi un éventuel plantage.</div>
+<div class="qa"><b>Pourquoi SQLite et pas PostgreSQL ?</b>Un seul poste, aucun serveur à installer ; le mode WAL permet de lire et d'écrire en même temps. PostgreSQL serait la suite pour plusieurs caméras ou plusieurs utilisateurs.</div>
+<div class="qa"><b>Pourquoi avoir quitté Streamlit ?</b>Impossible de dessiner les lignes sur l'image, et toute la page se recalculait à chaque clic. React permet un vrai éditeur et un suivi en direct fluide.</div>
+<div class="qa"><b>Comment gérez-vous la vie privée ?</b>Aucune plaque n'est lue ni stockée, la base et les exports texte ne contiennent aucune image, et la vidéo affichée ou exportée floute plaques et piétons : on ne collecte pas la donnée personnelle, c'est la façon la plus simple de respecter le RGPD.</div>
+<div class="qa"><b>Comment savez-vous que ça marche ?</b>41 tests automatisés (91 % du code) qui vérifient la logique avec un détecteur simulé, une intégration continue, et des analyses réelles sur une vidéo du carrefour de Shibuya. La précision du comptage sur vérité terrain reste à mesurer (voir limites).</div>
+<div class="qa"><b>Que feriez-vous avec plus de temps ?</b>Mesurer la précision sur des vidéos comptées à la main ; réentraîner le modèle sur des images de trafic ; un détecteur de plaques pour un floutage exact ; passer sur GPU ; gérer plusieurs caméras avec PostgreSQL.</div>
+
+</body>
+</html>

@@ -1,7 +1,8 @@
-import cv2
-import sys
-import yaml
 from pathlib import Path
+
+import cv2
+import yaml
+
 
 def main():
     config_path = "configs/default.yaml"
@@ -9,7 +10,7 @@ def main():
         print(f"[ERREUR] Config introuvable : {config_path}")
         return
 
-    with open(config_path, "r") as f:
+    with open(config_path) as f:
         config = yaml.safe_load(f)
 
     video_path = config["video"]["input_path"]
@@ -32,35 +33,31 @@ def main():
     h, w = frame.shape[:2]
     print(f"[OK] Résolution de la vidéo : {w}x{h}")
 
-    # Dessiner la ligne actuelle (si configurée)
-    line_cfg = config.get("line", {})
-    start_norm = line_cfg.get("start", [0.1, 0.5])
-    end_norm = line_cfg.get("end", [0.9, 0.5])
-
-    p1 = (int(start_norm[0] * w), int(start_norm[1] * h))
-    p2 = (int(end_norm[0] * w), int(end_norm[1] * h))
-
     # Redimensionner pour affichage si trop grand
     max_disp_w = 1280
     if w > max_disp_w:
-        scale = max_disp_w / w
-        disp_w = max_disp_w
-        disp_h = int(h * scale)
-        frame_disp = cv2.resize(frame, (disp_w, disp_h))
-        p1_disp = (int(p1[0] * scale), int(p1[1] * scale))
-        p2_disp = (int(p2[0] * scale), int(p2[1] * scale))
+        frame_disp = cv2.resize(frame, (max_disp_w, int(h * max_disp_w / w)))
     else:
         frame_disp = frame
-        p1_disp = p1
-        p2_disp = p2
+    disp_h, disp_w = frame_disp.shape[:2]
 
-    # Dessiner la ligne en rouge/vert
-    cv2.line(frame_disp, p1_disp, p2_disp, (0, 0, 255), 3)
-    cv2.circle(frame_disp, p1_disp, 8, (0, 255, 0), -1)
-    cv2.circle(frame_disp, p2_disp, 8, (255, 0, 0), -1)
+    # Lignes de comptage (rouge), départ en vert et arrivée en bleu
+    for line in config.get("lines", []):
+        p1 = (int(line["start"][0] * disp_w), int(line["start"][1] * disp_h))
+        p2 = (int(line["end"][0] * disp_w), int(line["end"][1] * disp_h))
+        cv2.line(frame_disp, p1, p2, (0, 0, 255), 3)
+        cv2.circle(frame_disp, p1, 8, (0, 255, 0), -1)
+        cv2.circle(frame_disp, p2, 8, (255, 0, 0), -1)
+        cv2.putText(frame_disp, line.get("name", ""), (p1[0], p1[1] - 12),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 255), 2)
 
-    cv2.putText(frame_disp, "Ligne actuelle (Rouge). Vert=Start, Bleu=End", (20, 40),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 255), 2)
+    # Rectangle de calibration au sol (jaune), numéroté dans l'ordre attendu
+    ground = config.get("calibration", {}).get("ground_points")
+    if ground:
+        pts = [(int(x * disp_w), int(y * disp_h)) for x, y in ground]
+        for i, pt in enumerate(pts):
+            cv2.line(frame_disp, pt, pts[(i + 1) % 4], (0, 255, 255), 2)
+            cv2.putText(frame_disp, str(i + 1), pt, cv2.FONT_HERSHEY_SIMPLEX, 0.9, (0, 255, 255), 2)
 
     output_img_path = "data/output/debug_line.jpg"
     cv2.imwrite(output_img_path, frame_disp)

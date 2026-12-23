@@ -5,8 +5,8 @@ Itère sur les frames d'un fichier vidéo avec gestion du resize et du FPS.
 
 from __future__ import annotations
 
+from collections.abc import Generator
 from pathlib import Path
-from typing import Generator
 
 import cv2
 import numpy as np

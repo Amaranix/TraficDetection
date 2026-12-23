@@ -18,7 +18,6 @@ addopts = "--tb=short -v"
 
 [tool.coverage.run]
 source = ["src"]
-omit = ["src/app.py"]  # Streamlit UI — testé manuellement
 
 [tool.coverage.report]
 fail_under = 70

@@ -86,19 +86,20 @@ class Exporter:
         speeds = speeds or {}
         for event in state.events:
             timestamp = event.frame_idx / self.fps
-            speed = speeds.get(event.track_id, 0.0)
+            speed = speeds.get(event.track_id)
             self._csv_writer.writerow({
                 "frame_id":    event.frame_idx,
                 "timestamp_s": f"{timestamp:.3f}",
+                "line":        event.line_name,
                 "track_id":    event.track_id,
                 "class":       event.class_name,
                 "direction":   event.direction,
-                "speed_kmh":   f"{speed:.1f}",
+                "speed_kmh":   f"{speed:.1f}" if speed is not None else "",
                 "x":           f"{event.position[0]:.1f}",
                 "y":           f"{event.position[1]:.1f}",
             })
 
-    def finalize(self, state: CounterState, input_video_name: str = "") -> dict:
+    def finalize(self, state: CounterState, input_video_name: str = "", extra: dict | None = None) -> dict:
         """
         Ferme les fichiers ouverts et écrit le JSON de résumé.
 
@@ -128,8 +129,11 @@ class Exporter:
             "total_out":        {cls: d.get("OUT", 0) for cls, d in state.summary().items()},
             "grand_total_in":   state.total_in(),
             "grand_total_out":  state.total_out(),
-            "events_count":     len(state.events),
+            # state.events ne contient que la frame courante ; chaque passage incrémente un compteur
+            "events_count":     state.total_in() + state.total_out(),
         }
+
+        summary.update(extra or {})
 
         if self.save_json:
             json_path = self.output_dir / f"{self.video_name}_summary.json"
@@ -162,6 +166,6 @@ class Exporter:
     def _init_csv(self) -> None:
         csv_path = self.output_dir / f"{self.video_name}_events.csv"
         self._csv_file = csv_path.open("w", newline="", encoding="utf-8")
-        fieldnames = ["frame_id", "timestamp_s", "track_id", "class", "direction", "speed_kmh", "x", "y"]
+        fieldnames = ["frame_id", "timestamp_s", "line", "track_id", "class", "direction", "speed_kmh", "x", "y"]
         self._csv_writer = csv.DictWriter(self._csv_file, fieldnames=fieldnames)
         self._csv_writer.writeheader()

@@ -1,15 +1,19 @@
-# requirements-gpu.txt — variante GPU (NVIDIA CUDA 12.1)
-# Remplace torch et torchvision par les builds CUDA
+# Variante GPU (NVIDIA, CUDA 12.4) : mêmes paquets, PyTorch compilé pour CUDA
+# pip install -r requirements-gpu.txt --extra-index-url https://download.pytorch.org/whl/cu124
+# (torch 2.6 n'existe pas en CUDA 12.1 ; les versions 2.3.x ne s'installent pas sous Python 3.13)
 
 ultralytics==8.3.44
 supervision==0.25.1
 opencv-python==4.10.0.84
-torch==2.3.1+cu121
-torchvision==0.18.1+cu121
-numpy==1.26.4
+torch==2.6.0+cu124
+torchvision==0.21.0+cu124
+numpy==2.1.3
 pydantic==2.9.2
 pyyaml==6.0.2
-streamlit==1.37.1
-
-# Index supplémentaire nécessaire pour les builds CUDA :
-# pip install -r requirements-gpu.txt --extra-index-url https://download.pytorch.org/whl/cu121
+fastapi==0.115.6
+uvicorn==0.34.0
+python-multipart==0.0.20
+imageio-ffmpeg==0.6.0
+pandas==2.3.3
+openpyxl==3.1.5
+psutil==7.2.2

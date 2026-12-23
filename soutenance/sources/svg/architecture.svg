@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 440" font-family="Bahnschrift, 'Segoe UI', sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#3A3D44"/></marker>
+  </defs>
+  <style>
+    .box{fill:#FFFFFF;stroke:#1F2228;stroke-width:2;rx:10}
+    .dark{fill:#15171C;stroke:#15171C}
+    .amber{fill:#FFB000;stroke:#C98A00}
+    .t{font-size:19px;font-weight:600;fill:#15171C}
+    .tw{font-size:19px;font-weight:600;fill:#FFFFFF}
+    .s{font-size:13.5px;fill:#4A4E57}
+    .sw{font-size:13.5px;fill:#C9CBD1}
+    .k{font-size:12px;fill:#6B6F78;letter-spacing:1.5px}
+    .ln{stroke:#3A3D44;stroke-width:2;fill:none;marker-end:url(#a)}
+    .lbl{font-size:12.5px;fill:#3A3D44}
+  </style>
+  <!-- Colonne 1 : navigateur -->
+  <text x="20" y="28" class="k">NAVIGATEUR</text>
+  <rect x="20" y="40" width="250" height="160" class="box dark" rx="10"/>
+  <text x="40" y="74" class="tw">Interface React</text>
+  <text x="40" y="98" class="sw">web/ · React 19 · TypeScript · Vite</text>
+  <text x="40" y="124" class="sw">Tableau des analyses</text>
+  <text x="40" y="144" class="sw">Éditeur de lignes et de zones</text>
+  <text x="40" y="164" class="sw">Suivi en direct · Résultats</text>
+  <text x="40" y="184" class="sw">Comparaison</text>
+
+  <!-- Colonne 2 : serveur -->
+  <text x="375" y="28" class="k">SERVEUR</text>
+  <rect x="375" y="40" width="250" height="160" class="box" rx="10"/>
+  <text x="395" y="74" class="t">API FastAPI</text>
+  <text x="395" y="98" class="s">src/api.py · Uvicorn</text>
+  <text x="395" y="124" class="s">Vidéos · Analyses · Résultats</text>
+  <text x="395" y="144" class="s">File d'attente (une à la fois)</text>
+  <text x="395" y="164" class="s">Fichiers (liste fermée)</text>
+  <text x="395" y="184" class="s">Sert l'interface compilée</text>
+
+  <!-- Colonne 3 : processus d'analyse -->
+  <text x="730" y="28" class="k">PROCESSUS D'ANALYSE</text>
+  <rect x="730" y="40" width="250" height="160" class="box amber" rx="10"/>
+  <text x="750" y="74" class="t">Pipeline vidéo</text>
+  <text x="750" y="98" class="s" style="fill:#3B2A00">src/pipeline.py · OpenCV</text>
+  <text x="750" y="124" class="s" style="fill:#3B2A00">Détection · Suivi · Comptage</text>
+  <text x="750" y="144" class="s" style="fill:#3B2A00">Vitesse · Congestion · Files</text>
+  <text x="750" y="164" class="s" style="fill:#3B2A00">Alertes · Floutage</text>
+  <text x="750" y="184" class="s" style="fill:#3B2A00">Annotation · Exports</text>
+
+  <!-- Flèches haut -->
+  <path d="M270 95 H368" class="ln"/>
+  <text x="282" y="86" class="lbl">requêtes /api (JSON)</text>
+  <path d="M375 150 H277" class="ln"/>
+  <text x="290" y="168" class="lbl">résultats, images</text>
+  <path d="M625 95 H723" class="ln"/>
+  <text x="636" y="86" class="lbl">lance (subprocess)</text>
+
+  <!-- Stockage -->
+  <text x="375" y="268" class="k">STOCKAGE</text>
+  <rect x="375" y="280" width="250" height="130" class="box" rx="10"/>
+  <text x="395" y="312" class="t">SQLite (mode WAL)</text>
+  <text x="395" y="336" class="s">data/omniroute.db</text>
+  <text x="395" y="360" class="s">sessions · crossings · samples</text>
+  <text x="395" y="380" class="s">alerts · queue_samples · waits</text>
+
+  <rect x="730" y="280" width="250" height="130" class="box" rx="10"/>
+  <text x="750" y="312" class="t">Fichiers de résultats</text>
+  <text x="750" y="336" class="s">data/output/&lt;analyse&gt;/</text>
+  <text x="750" y="360" class="s">vidéo MP4 · CSV · JSON</text>
+  <text x="750" y="380" class="s">carte de chaleur · aperçu · log</text>
+
+  <path d="M800 200 V273" class="ln"/>
+  <path d="M760 200 C760 245 600 230 560 273" class="ln"/>
+  <text x="640" y="236" class="lbl">écrit</text>
+  <path d="M470 280 V207" class="ln"/>
+  <text x="478" y="246" class="lbl">lit</text>
+  <path d="M730 372 H632" class="ln"/>
+  <text x="646" y="364" class="lbl">sert les fichiers</text>
+
+  <!-- Modèle -->
+  <rect x="20" y="280" width="250" height="130" class="box" rx="10" style="stroke-dasharray:6 5"/>
+  <text x="40" y="312" class="t">Deux méthodes au choix</text>
+  <text x="40" y="338" class="s">YOLOv8m + ByteTrack (défaut)</text>
+  <text x="40" y="360" class="s">Classique : MOG2 + contours</text>
+  <text x="40" y="382" class="s">+ suivi par distance</text>
+</svg>

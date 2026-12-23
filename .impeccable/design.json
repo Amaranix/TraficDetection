@@ -1,0 +1,164 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-26T00:00:00Z",
+  "title": "Design System: Vigie",
+  "extensions": {
+    "colorMeta": {
+      "amber":            { "role": "primary",   "displayName": "Departure Amber", "canonical": "#FFB000", "tonalRamp": ["#3A2700", "#5C3E00", "#8A5A00", "#B87A00", "#E69A00", "#FFB000", "#FFCB5C", "#FFEBC2"] },
+      "amber-hover":      { "role": "primary",   "displayName": "Pale Amber", "canonical": "#FFC233", "tonalRamp": ["#3A2700", "#5C3E00", "#8A5A00", "#B87A00", "#E69A00", "#FFC233", "#FFCB5C", "#FFEBC2"] },
+      "amber-ink":        { "role": "primary",   "displayName": "Deep Amber Ink (light hall; #FFB000 in dark)", "canonical": "#8A5A00", "tonalRamp": ["#3A2700", "#5C3E00", "#8A5A00", "#B87A00", "#E69A00", "#FFB000", "#FFCB5C", "#FFEBC2"] },
+      "red":              { "role": "secondary", "displayName": "Signal Red", "canonical": "#F04444", "tonalRamp": ["#3D0C0A", "#6A1712", "#B3261E", "#D6332B", "#F04444", "#F57373", "#F9A7A7", "#FDE0E0"] },
+      "red-ink":          { "role": "secondary", "displayName": "Brick Ink (light hall; #F04444 in dark)", "canonical": "#B3261E", "tonalRamp": ["#3D0C0A", "#6A1712", "#B3261E", "#D6332B", "#F04444", "#F57373", "#F9A7A7", "#FDE0E0"] },
+      "green":            { "role": "secondary", "displayName": "Signal Green", "canonical": "#3DBE6E", "tonalRamp": ["#0B2A17", "#134B29", "#1E7A43", "#2B9B57", "#3DBE6E", "#6FD192", "#A8E4BC", "#E0F6E8"] },
+      "green-ink":        { "role": "secondary", "displayName": "Deep Signal Green (light hall; #3DBE6E in dark)", "canonical": "#1E7A43", "tonalRamp": ["#0B2A17", "#134B29", "#1E7A43", "#2B9B57", "#3DBE6E", "#6FD192", "#A8E4BC", "#E0F6E8"] },
+      "hall":             { "role": "neutral",   "displayName": "Pale Steel Hall", "canonical": "#ECEDEF", "tonalRamp": ["#111214", "#1D2024", "#2E3237", "#4B5057", "#6E7279", "#A2A5AA", "#D3D5D9", "#ECEDEF"] },
+      "hall-raised":      { "role": "neutral",   "displayName": "Raised Hall", "canonical": "#F7F7F8" },
+      "hall-line":        { "role": "neutral",   "displayName": "Hall Rule", "canonical": "#D3D5D9" },
+      "ink":              { "role": "neutral",   "displayName": "Hall Ink", "canonical": "#16181B" },
+      "ink-soft":         { "role": "neutral",   "displayName": "Soft Ink", "canonical": "#4B5057" },
+      "hall-dark":        { "role": "neutral",   "displayName": "Night Hall", "canonical": "#15171A" },
+      "hall-raised-dark": { "role": "neutral",   "displayName": "Raised Night Hall", "canonical": "#1D2024" },
+      "hall-line-dark":   { "role": "neutral",   "displayName": "Night Hall Rule", "canonical": "#2E3237" },
+      "ink-dark":         { "role": "neutral",   "displayName": "Night Ink", "canonical": "#E9EAEC" },
+      "ink-soft-dark":    { "role": "neutral",   "displayName": "Soft Night Ink", "canonical": "#A7AAAF" },
+      "frame":            { "role": "neutral",   "displayName": "Steel Frame", "canonical": "#2A2D31", "tonalRamp": ["#111214", "#1D2024", "#2A2D31", "#4B5057", "#5B5E63", "#8B9096", "#C9CCD1", "#ECEDEF"] },
+      "frame-light":      { "role": "neutral",   "displayName": "Light Steel", "canonical": "#5B5E63" },
+      "board":            { "role": "neutral",   "displayName": "Board Black", "canonical": "#0B0B0D", "tonalRamp": ["#050506", "#0B0B0D", "#18191C", "#222327", "#24262A", "#5B5E63", "#A2A5AA", "#F2F2F2"] },
+      "flap":             { "role": "neutral",   "displayName": "Flap Black", "canonical": "#18191C" },
+      "flap-seam":        { "role": "neutral",   "displayName": "Seam", "canonical": "#050506" },
+      "board-line":       { "role": "neutral",   "displayName": "Board Rule", "canonical": "#24262A" },
+      "letter":           { "role": "neutral",   "displayName": "Letter White", "canonical": "#F2F2F2" },
+      "letter-soft":      { "role": "neutral",   "displayName": "Soft Letter", "canonical": "#A2A5AA" },
+      "steel-series":     { "role": "neutral",   "displayName": "Steel Series (chart OUT / second series)", "canonical": "#8B9096" }
+    },
+    "typographyMeta": {
+      "display":   { "displayName": "Display flaps", "purpose": "Giant IN/OUT counters on the live board (68px; 40px md and 22px sm flap sizes also exist)." },
+      "headline":  { "displayName": "Page title", "purpose": "Oswald 600 capitals, one per page." },
+      "title":     { "displayName": "Section title", "purpose": "Section headings on the hall." },
+      "board-row": { "displayName": "Board row", "purpose": "Board-table cells; free-text cells switch to Barlow 500 17px. Flaps in rows are 24px." },
+      "status-text": { "displayName": "Status text", "purpose": "Under 720px, replaces departure status flaps; upper-case, keeps its state colour." },
+      "body":      { "displayName": "Body", "purpose": "Barlow running text, max 68ch, tabular figures." },
+      "label":     { "displayName": "Board label", "purpose": "Board titles, column headers, counter captions." },
+      "control":   { "displayName": "Control", "purpose": "Buttons, nav links, tabs." }
+    },
+    "shadows": [
+      { "name": "hung-board", "value": "0 1px 2px rgba(8, 10, 12, 0.18), 0 8px 24px -12px rgba(8, 10, 12, 0.35)", "purpose": "Boards, the video screen and the editor canvas only." }
+    ],
+    "motion": [
+      { "name": "ease", "value": "cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "All state transitions (160ms on controls, 400ms on progress cells)." },
+      { "name": "flap-flip", "value": "260ms rotateX(-90deg -> 12deg -> 0), 45ms stagger per changed cell", "purpose": "Split-flap change; replaced by a 200ms linear fade under prefers-reduced-motion." },
+      { "name": "press", "value": "120ms translateY(1px)", "purpose": "Button :active." }
+    ],
+    "breakpoints": [
+      { "name": "stack", "value": "1100px" },
+      { "name": "compact", "value": "720px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The single amber action per view, e.g. Nouvelle analyse.",
+      "html": "<button class=\"ds-btn ds-btn-primary\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><path d=\"M12 5v14M5 12h14\"/></svg>Nouvelle analyse</button>",
+      "css": ".ds-btn { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; font: 500 15px/1 var(--font-board, Oswald, 'Arial Narrow', sans-serif); letter-spacing: 0.12em; text-transform: uppercase; padding: 13px 18px; border-radius: 4px; border: 1px solid #2A2D31; background: #F7F7F8; color: #16181B; transition: background 160ms cubic-bezier(0.16,1,0.3,1), border-color 160ms cubic-bezier(0.16,1,0.3,1), transform 120ms cubic-bezier(0.16,1,0.3,1); } .ds-btn svg { width: 18px; height: 18px; } .ds-btn:active { transform: translateY(1px); } .ds-btn:focus-visible { outline: 2px solid #FFB000; outline-offset: 2px; } .ds-btn-primary { background: #FFB000; border-color: #FFB000; color: #0B0B0D; } .ds-btn-primary:hover { background: #FFC233; }"
+    },
+    {
+      "name": "Default Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Secondary actions on the hall.",
+      "html": "<button class=\"ds-btn-default\">Changer de vidéo</button>",
+      "css": ".ds-btn-default { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; font: 500 15px/1 Oswald, 'Arial Narrow', sans-serif; letter-spacing: 0.12em; text-transform: uppercase; padding: 13px 18px; border-radius: 4px; border: 1px solid #2A2D31; background: #F7F7F8; color: #16181B; transition: background 160ms cubic-bezier(0.16,1,0.3,1); } .ds-btn-default:hover { background: #ECEDEF; } .ds-btn-default:active { transform: translateY(1px); } .ds-btn-default:focus-visible { outline: 2px solid #FFB000; outline-offset: 2px; }"
+    },
+    {
+      "name": "Danger Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Remove from queue / stop.",
+      "html": "<button class=\"ds-btn-danger\">Retirer de la file</button>",
+      "css": ".ds-btn-danger { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; font: 500 15px/1 Oswald, 'Arial Narrow', sans-serif; letter-spacing: 0.12em; text-transform: uppercase; padding: 13px 18px; border-radius: 4px; border: 1px solid #B3261E; background: #F7F7F8; color: #B3261E; transition: background 160ms cubic-bezier(0.16,1,0.3,1); } .ds-btn-danger:hover { background: #ECEDEF; } .ds-btn-danger:focus-visible { outline: 2px solid #FFB000; outline-offset: 2px; }"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Labelled field on the hall; amber outline on focus.",
+      "html": "<label class=\"ds-field\"><span>Nom de la ligne</span><input class=\"ds-input\" placeholder=\"Avenue nord\"><small>Visible sur les résultats.</small></label>",
+      "css": ".ds-field { display: grid; gap: 6px; font: 400 16px/1.5 Barlow, system-ui, sans-serif; color: #16181B; } .ds-field > span { font-weight: 600; font-size: 14px; } .ds-field small { color: #4B5057; font-size: 13px; } .ds-input { height: 40px; padding: 0 12px; border-radius: 4px; border: 1px solid #D3D5D9; background: #F7F7F8; color: #16181B; font: inherit; width: 100%; } .ds-input::placeholder { color: #4B5057; } .ds-input:hover { border-color: #4B5057; } .ds-input:focus-visible { outline: 2px solid #FFB000; outline-offset: 0; border-color: transparent; }"
+    },
+    {
+      "name": "Top Bar",
+      "kind": "nav",
+      "refersTo": "topbar",
+      "description": "Sticky steel bar with flap brand; amber active link.",
+      "html": "<nav class=\"ds-topbar\"><span class=\"ds-brand\"><i>V</i><i>I</i><i>G</i><i>I</i><i>E</i></span><a href=\"#\" class=\"active\">Analyses</a><a href=\"#\">Nouvelle analyse</a><a href=\"#\">Comparer</a></nav>",
+      "css": ".ds-topbar { display: flex; align-items: center; gap: 4px; height: 64px; padding: 0 32px; background: #2A2D31; border-bottom: 3px solid #5B5E63; } .ds-brand { display: inline-flex; gap: 3px; margin-right: 36px; } .ds-brand i { font: normal 500 22px/1 Oswald, sans-serif; width: 0.78em; height: 1.32em; display: inline-grid; place-items: center; background: #18191C; color: #F2F2F2; border-radius: 3px; position: relative; } .ds-brand i::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 2px; margin-top: -1px; background: #050506; } .ds-topbar a { font: 500 15px/1 Oswald, sans-serif; letter-spacing: 0.12em; text-transform: uppercase; text-decoration: none; color: #A2A5AA; padding: 12px 14px; border-radius: 4px; transition: color 160ms cubic-bezier(0.16,1,0.3,1), background 160ms cubic-bezier(0.16,1,0.3,1); } .ds-topbar a:hover { color: #F2F2F2; background: rgba(255,255,255,0.06); } .ds-topbar a.active { color: #FFB000; } .ds-topbar a:focus-visible { outline: 2px solid #FFB000; outline-offset: 2px; }"
+    },
+    {
+      "name": "Tabs",
+      "kind": "nav",
+      "refersTo": "tabs",
+      "description": "Result tabs with amber underline and alert badge.",
+      "html": "<div class=\"ds-tabs\" role=\"tablist\"><button aria-selected=\"true\">Synthèse</button><button>Trajets</button><button>Événements <span class=\"ds-badge\">3</span></button></div>",
+      "css": ".ds-tabs { display: flex; gap: 4px; border-bottom: 1px solid #D3D5D9; } .ds-tabs button { background: none; border: 0; border-bottom: 3px solid transparent; padding: 12px 16px; cursor: pointer; font: 500 15px/1 Oswald, sans-serif; letter-spacing: 0.12em; text-transform: uppercase; color: #4B5057; display: inline-flex; align-items: center; gap: 8px; } .ds-tabs button:hover { color: #16181B; } .ds-tabs button[aria-selected='true'] { color: #16181B; border-bottom-color: #FFB000; } .ds-tabs button:focus-visible { outline: 2px solid #FFB000; outline-offset: 2px; } .ds-badge { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: #FFB000; color: #0B0B0D; font: 600 12px/1 Barlow, sans-serif; letter-spacing: 0; }"
+    },
+    {
+      "name": "Departures Board",
+      "kind": "card",
+      "refersTo": "board",
+      "description": "Framed black board with a board table: the house container for data.",
+      "html": "<section class=\"ds-board\"><div class=\"ds-board-title\"><span>Départs</span><span>2 analyses</span></div><table class=\"ds-board-table\"><thead><tr><th>N°</th><th>Vidéo</th><th>Statut</th></tr></thead><tbody><tr tabindex=\"0\"><td>012</td><td class=\"text\">carrefour_nord.mp4</td><td class=\"amber\">En cours</td></tr><tr tabindex=\"0\"><td>011</td><td class=\"text\">a7_sortie.mp4</td><td>Terminé</td></tr></tbody></table></section>",
+      "css": ".ds-board { background: #0B0B0D; color: #F2F2F2; border-radius: 6px; border: 6px solid #2A2D31; box-shadow: 0 1px 2px rgba(8,10,12,0.18), 0 8px 24px -12px rgba(8,10,12,0.35); padding: 16px 18px; } .ds-board-title { font: 500 14px/1 Oswald, sans-serif; letter-spacing: 0.16em; text-transform: uppercase; color: #A2A5AA; margin-bottom: 14px; display: flex; justify-content: space-between; } .ds-board-table { width: 100%; border-collapse: separate; border-spacing: 0 4px; } .ds-board-table th { text-align: left; font: 500 13px/1 Oswald, sans-serif; letter-spacing: 0.16em; text-transform: uppercase; color: #A2A5AA; padding: 0 14px 8px; } .ds-board-table td { background: #18191C; padding: 12px 14px; font: 500 19px/1.1 Oswald, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; border-top: 1px solid #24262A; border-bottom: 1px solid #050506; } .ds-board-table td:first-child { border-radius: 3px 0 0 3px; } .ds-board-table td:last-child { border-radius: 0 3px 3px 0; } .ds-board-table td.text { text-transform: none; letter-spacing: 0.02em; font: 500 17px/1.1 Barlow, sans-serif; } .ds-board-table td.amber { color: #FFB000; } .ds-board-table tbody tr { cursor: pointer; } .ds-board-table tbody tr:hover td { background: #222327; } .ds-board-table tbody tr:focus-visible { outline: 2px solid #FFB000; outline-offset: 1px; }"
+    },
+    {
+      "name": "Split-Flap Counter",
+      "kind": "custom",
+      "refersTo": "flap-cell",
+      "description": "Signature: one character per seamed cell (2px seam at md/lg, 1px at sm; sm raised to 24px in board rows); changed cells flip in sequence (fade under reduced motion); under 720px row statuses become plain Oswald 17px text.",
+      "html": "<div class=\"ds-flap-board\"><label>IN</label><span class=\"ds-flaps\" role=\"img\" aria-label=\"42 entrées\"><span class=\"ds-flap blank\"><span>0</span></span><span class=\"ds-flap\"><span>4</span></span><span class=\"ds-flap flip\" style=\"--delay:90ms\"><span>2</span></span></span></div>",
+      "css": ".ds-flap-board { display: inline-block; background: #0B0B0D; border: 6px solid #2A2D31; border-radius: 6px; padding: 16px 18px; color: #F2F2F2; } .ds-flap-board label { display: block; font: 500 13px/1 Oswald, sans-serif; letter-spacing: 0.16em; color: #A2A5AA; margin-bottom: 6px; } .ds-flaps { display: inline-flex; gap: 3px; } .ds-flap { position: relative; display: inline-grid; place-items: center; overflow: hidden; background: #18191C; border-radius: 3px; font: 500 68px/1 Oswald, sans-serif; width: 0.72em; height: 1.2em; perspective: 300px; } .ds-flap::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 2px; margin-top: -1px; background: #050506; } .ds-flap.blank { color: transparent; } .ds-flap > span { display: block; } .ds-flap.flip > span { animation: ds-flip 260ms cubic-bezier(0.16,1,0.3,1) both; animation-delay: var(--delay, 0ms); } @keyframes ds-flip { 0% { transform: rotateX(-90deg); opacity: 0.2; } 60% { transform: rotateX(12deg); opacity: 1; } 100% { transform: rotateX(0); } } @media (prefers-reduced-motion: reduce) { .ds-flap.flip > span { animation: ds-fade 200ms linear both; } @keyframes ds-fade { from { opacity: 0.3; } to { opacity: 1; } } }"
+    },
+    {
+      "name": "Progress Cells",
+      "kind": "custom",
+      "refersTo": "flap-cell",
+      "description": "24 small cells that light amber as an analysis advances.",
+      "html": "<div class=\"ds-cells\" aria-hidden=\"true\"><i class=\"on\"></i><i class=\"on\"></i><i class=\"on\"></i><i class=\"on\"></i><i class=\"on\"></i><i class=\"on\"></i><i class=\"on\"></i><i class=\"on\"></i><i class=\"on\"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>",
+      "css": ".ds-cells { display: grid; grid-template-columns: repeat(24, 1fr); gap: 3px; width: 360px; padding: 12px; background: #0B0B0D; } .ds-cells i { height: 12px; background: #18191C; border-radius: 2px; transition: background 400ms cubic-bezier(0.16,1,0.3,1); } .ds-cells i.on { background: #FFB000; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Departures Hall",
+    "overview": "Vigie reads like the departures board of a large railway station. The page is the hall: pale steel in light mode, near-black in dark mode, with steel frames. Hung in that hall are matte black boards carrying white letters in fixed cells. Every analysis is a numbered departure. Every counter is a row of split-flap cells that turn over, character by character, when the value changes. The interface must stay legible from the back of a room during a projected defence, so the board type is condensed, upper-case and large, and the numbers are tabular.\n\nThe boards are objects, not themes: they keep the same black, white and amber in light and dark mode. Only the hall around them changes. Colour is signal, never decoration. Amber means waiting, running or attention, and it is also the primary action. Red means error or a blocked road. Signal green means free-flowing traffic. Everything else is black, white and steel. The system rejects the SaaS dashboard of white cards and neon numbers.",
+    "keyCharacteristics": [
+      "Matte black boards in a 6px steel frame, hung on a pale or dark hall.",
+      "Oswald condensed capitals for everything on a board, Barlow for running text.",
+      "Split-flap cells for numbers and statuses, flipping only the characters that changed.",
+      "Amber as the one warm voice: state and the primary action, nothing else.",
+      "Tabular figures everywhere."
+    ],
+    "rules": [
+      { "name": "The Signal-Only Rule", "body": "Amber, red and green each carry a fixed meaning (amber: waiting, running, attention, primary action; red: error, bouché; green: fluide). A colour never appears without its meaning.", "section": "colors" },
+      { "name": "The Boards-Are-Objects Rule", "body": "Board, flap, letter and frame colours are identical in light and dark mode. Only the hall tokens change with the theme.", "section": "colors" },
+      { "name": "The Monochrome Data Rule", "body": "Chart series and drawings on the image are white and steel first: IN is Letter White, OUT is Steel Series. Signal colours enter a chart only to encode traffic level.", "section": "colors" },
+      { "name": "The Board-Speaks-Oswald Rule", "body": "Anything painted on a board or acting as a control is set in Oswald capitals with positive tracking. Sentences, help text and field labels are set in Barlow, in sentence case.", "section": "typography" },
+      { "name": "The Hung-Object Rule", "body": "Only framed boards and screens cast a shadow. Controls, notices, fields and list items are flat.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do put every number and status that changes on a board, in split-flap cells, with tabular figures.",
+      "Do frame boards and video screens in 6px Steel Frame with the hung-board shadow, and keep their colours identical in both themes.",
+      "Do reserve Departure Amber (#FFB000) for queued / running / attention states and the single primary action.",
+      "Do draw chart series in Letter White (IN) then Steel Series (OUT), and use green / amber / red only to encode fluide / dense / bouché.",
+      "Do set board text and controls in Oswald capitals with 0.08–0.16em tracking, and sentences in Barlow.",
+      "Do honour prefers-reduced-motion by replacing the flap flip with a fade.",
+      "Do keep flaps in board rows at 24px, and swap them for plain Oswald status text under 720px instead of shrinking them."
+    ],
+    "donts": [
+      "Don't build the SaaS dashboard of white cards and neon numbers. Data lives on black boards hung in the hall.",
+      "Don't use amber, red or green as decoration or as a generic accent.",
+      "Don't add shadows to controls, notices or list items. Only hung boards cast one.",
+      "Don't round corners beyond 6px, except for the count badge."
+    ]
+  }
+}

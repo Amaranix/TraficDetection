@@ -1,46 +1,52 @@
-version: "3.9"
-
 services:
-  # --- Service principal : interface Streamlit ---
-  vehicle-counter:
+  # Interface web : http://localhost:8000
+  omniroute:
     build:
       context: ..
-      dockerfile: docker/Dockerfile.cpu
-    image: vehicle-counter:latest
-    container_name: vehicle-counter-ui
+      dockerfile: docker/Dockerfile
+    image: omniroute:cpu
     ports:
-      - "8501:8501"
+      - "8000:8000"
     volumes:
-      - ../data/input:/app/data/input:ro       # vidéos source (lecture seule)
-      - ../data/output:/app/data/output         # résultats générés
-      - ../models:/app/models                   # poids YOLO (cache entre runs)
-    environment:
-      - PYTHONUNBUFFERED=1
-      - MODEL_PATH=/app/models/yolov8n.pt
-      - CONF_THRESHOLD=0.3
-      - DEVICE=cpu
+      - ../data:/app/data          # vidéos, résultats et base SQLite (conservés entre deux lancements)
+      - ../models:/app/models      # poids YOLO
     restart: unless-stopped
 
-  # --- Service batch : traitement ligne de commande (sans UI) ---
-  vehicle-counter-batch:
+  # Même interface avec accélération NVIDIA : docker compose --profile gpu up omniroute-gpu
+  omniroute-gpu:
     build:
       context: ..
-      dockerfile: docker/Dockerfile.cpu
-    image: vehicle-counter:latest
-    container_name: vehicle-counter-batch
+      dockerfile: docker/Dockerfile
+      args:
+        REQUIREMENTS: requirements-gpu.txt
+        TORCH_INDEX: https://download.pytorch.org/whl/cu124
+    image: omniroute:gpu
+    ports:
+      - "8000:8000"
     volumes:
-      - ../data/input:/app/data/input:ro
-      - ../data/output:/app/data/output
+      - ../data:/app/data
       - ../models:/app/models
-    environment:
-      - PYTHONUNBUFFERED=1
-      - MODEL_PATH=/app/models/yolov8n.pt
-      - CONF_THRESHOLD=0.3
-      - DEVICE=cpu
     command: >
-      python scripts/run_pipeline.py
-        --input /app/data/input/sample.mp4
-        --config /app/configs/default.yaml
-        --output /app/data/output/
-    profiles:
-      - batch   # lancé uniquement avec : docker compose --profile batch up
+      sh -c "sed -i 's/device: cpu/device: cuda/' configs/default.yaml &&
+             uvicorn src.api:app --host 0.0.0.0 --port 8000"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    profiles: [gpu]
+
+  # Analyse en ligne de commande, sans interface : docker compose --profile batch run batch --input data/input/video.mp4
+  batch:
+    image: omniroute:cpu
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    volumes:
+      - ../data:/app/data
+      - ../models:/app/models
+    entrypoint: ["python", "-m", "src.pipeline"]
+    command: ["--input", "data/input/sample.mp4"]
+    profiles: [batch]

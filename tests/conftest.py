@@ -2,9 +2,11 @@
 Fixtures partagées pour tous les tests pytest.
 """
 
+from pathlib import Path
+
 import numpy as np
 import pytest
-from pathlib import Path
+
 from src.config import Config
 
 

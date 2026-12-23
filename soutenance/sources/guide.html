@@ -1,0 +1,698 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Vigie · Guide complet du projet</title>
+<link rel="stylesheet" href="style.css"></head><body>
+
+<!-- ============================== COUVERTURE ============================== -->
+<div class="cover">
+  <div class="top"><img src="img/logo_emsi.png" alt="EMSI"></div>
+  <div class="body">
+    <div class="tag">GUIDE DE MAÎTRISE · SOUTENANCE</div>
+    <div class="flaps"><span>V</span><span>I</span><span>G</span><span>I</span><span>E</span></div>
+    <h1>Comptage et suivi de véhicules<br>par vision par ordinateur</h1>
+    <div class="sub">Tout le projet de A à Z : besoin, architecture, algorithmes, code fichier par fichier, évaluation objective, limites et réponses aux questions du jury.</div>
+  </div>
+  <div class="meta">
+    <div><span class="k">Réalisé par</span><b>Lamzouri Ishak · Amrani Ismail</b></div>
+    <div><span class="k">Encadrante</span><b>Pr Houda Harkat</b></div>
+    <div><span class="k">Filière</span><b>5IIR · Spécialité IAD · Groupe 3</b></div>
+    <div><span class="k">Sujet</span><b>Sujet 21 · Année 2026–2027</b></div>
+  </div>
+</div>
+
+<!-- ============================== SOMMAIRE ============================== -->
+<section>
+  <h1><span class="tile">00</span>Sommaire</h1>
+  <p class="lead">Ce guide sert à maîtriser le projet pour la soutenance. Chaque chapitre se lit seul. Les chiffres sont ceux mesurés sur le logiciel ; ils sont identiques dans le rapport, la présentation et la vidéo.</p>
+  <div class="toc">
+    <div><span>01</span><span>Le projet en une page</span></div>
+    <div><span>02</span><span>Cahier des charges et conformité</span></div>
+    <div><span>03</span><span>Architecture générale</span></div>
+    <div><span>04</span><span>Le pipeline, image par image</span></div>
+    <div><span>05</span><span>Détection : YOLOv8m et MOG2</span></div>
+    <div><span>06</span><span>Suivi : ByteTrack et centroïdes</span></div>
+    <div><span>07</span><span>Comptage sur une ligne virtuelle</span></div>
+    <div><span>08</span><span>Vitesse estimée</span></div>
+    <div><span>09</span><span>Trafic : congestion, files, trajets, alertes</span></div>
+    <div><span>10</span><span>Confidentialité</span></div>
+    <div><span>11</span><span>Le serveur : API et file d'analyses</span></div>
+    <div><span>12</span><span>La base de données</span></div>
+    <div><span>13</span><span>L'interface web</span></div>
+    <div><span>14</span><span>Le code, fichier par fichier</span></div>
+    <div><span>15</span><span>Configuration et fichiers produits</span></div>
+    <div><span>16</span><span>Qualité : tests, CI, Docker</span></div>
+    <div><span>17</span><span>Évaluation objective et comparatif</span></div>
+    <div><span>18</span><span>Performances</span></div>
+    <div><span>19</span><span>Limites et améliorations</span></div>
+    <div><span>20</span><span>Problèmes rencontrés et solutions</span></div>
+    <div><span>21</span><span>Démonstration : le déroulé conseillé</span></div>
+    <div><span>22</span><span>Questions du jury et réponses</span></div>
+    <div><span>23</span><span>Glossaire</span></div>
+  </div>
+  <div class="box dark" style="margin-top:8mm">
+    <h3 style="color:#fff">Le pitch en 30 secondes</h3>
+    <p style="margin:0">Vigie analyse une vidéo de circulation filmée par une caméra fixe. Il détecte chaque véhicule, le suit d'une image à l'autre, le compte quand il franchit une ligne virtuelle, estime sa vitesse, mesure la densité et les files d'attente aux feux, puis présente tout dans une interface web. Deux méthodes sont disponibles : la <strong>méthode classique</strong> imposée par le cahier des charges (soustraction de fond MOG2, contours, suivi par distance) et <strong>notre méthode</strong> (YOLOv8m + ByteTrack). Sur un comptage manuel de 35 passages, notre méthode les retrouve tous, sans aucune erreur ; la méthode classique en compte 39, dont 4 en double.</p>
+  </div>
+</section>
+
+<!-- ============================== 01 ============================== -->
+<section class="chap">
+  <h1><span class="tile">01</span>Le projet en une page</h1>
+  <h2>Le besoin</h2>
+  <p>Compter le trafic à la main est lent, coûteux et sujet aux erreurs. Une collectivité, un bureau d'études ou un gestionnaire de parking a besoin de chiffres fiables : combien de véhicules passent, dans quel sens, de quel type, à quelle vitesse, et où se forment les bouchons. Une caméra existe souvent déjà ; il manque le logiciel qui transforme la vidéo en chiffres.</p>
+  <h2>Ce que fait Vigie</h2>
+  <div class="grid3">
+    <div class="box"><h3>Compter</h3><p style="margin:0">Une ou plusieurs lignes virtuelles dessinées sur l'image. Chaque franchissement est compté une seule fois, avec son sens (IN ou OUT) et le type du véhicule.</p></div>
+    <div class="box"><h3>Mesurer</h3><p style="margin:0">Vitesse estimée au passage, densité du trafic chaque seconde (fluide, dense, bouché), files d'attente aux feux et temps d'attente, trajets entre lignes.</p></div>
+    <div class="box"><h3>Restituer</h3><p style="margin:0">Interface web avec suivi en direct, cinq onglets de résultats, recherche d'événements avec relecture vidéo, comparaison de deux analyses et exports (Excel, CSV, JSON, vidéo annotée).</p></div>
+  </div>
+  <h2>Les chiffres clés</h2>
+  <div class="grid4">
+    <div class="stat"><b>35 / 35</b><span>passages réels retrouvés par notre méthode, sans faux positif</span></div>
+    <div class="stat"><b>F1 = 1,00</b><span>contre 0,946 pour la méthode classique sur la même vidéo</span></div>
+    <div class="stat"><b>4 types</b><span>voiture, moto, bus, camion (la méthode classique : aucun)</span></div>
+    <div class="stat"><b>46 tests</b><span>automatisés, 91 % du code Python couvert</span></div>
+  </div>
+  <h2>Les technologies, en une ligne chacune</h2>
+  <table>
+    <tr><th style="width:24%">Brique</th><th style="width:26%">Technologie</th><th>Rôle</th></tr>
+    <tr><td>Détection</td><td>YOLOv8m (Ultralytics 8.3.44)</td><td>Trouve chaque véhicule dans l'image : boîte, type, confiance</td></tr>
+    <tr><td>Méthode classique</td><td>OpenCV MOG2 + contours</td><td>Isole ce qui bouge, sans apprentissage (cahier des charges)</td></tr>
+    <tr><td>Suivi</td><td>ByteTrack (supervision 0.25)</td><td>Donne à chaque véhicule un identifiant stable d'image en image</td></tr>
+    <tr><td>Calcul</td><td>Python 3.13, NumPy, OpenCV 4.10</td><td>Comptage, vitesse, congestion, files, annotation, floutage</td></tr>
+    <tr><td>Serveur</td><td>FastAPI + Uvicorn</td><td>API REST, file d'analyses, fichiers, sert l'interface</td></tr>
+    <tr><td>Données</td><td>SQLite (mode WAL), Pydantic</td><td>Stocke analyses et résultats ; valide la configuration</td></tr>
+    <tr><td>Interface</td><td>React 19, TypeScript, Vite, Recharts</td><td>Tableau des analyses, éditeur, résultats, graphiques</td></tr>
+    <tr><td>Livraison</td><td>Docker, GitHub Actions, pytest, ruff</td><td>Déploiement reproductible, tests et contrôle qualité automatiques</td></tr>
+  </table>
+</section>
+
+<!-- ============================== 02 ============================== -->
+<section class="chap">
+  <h1><span class="tile">02</span>Cahier des charges et conformité</h1>
+  <p class="lead">Le sujet 21 du cahier des charges « Pipelines complets » demande un système de comptage et de suivi de véhicules en quatre étapes, sur une vidéo de trafic.</p>
+  <table>
+    <tr><th style="width:30%">Étape demandée</th><th>Ce que fait Vigie (mode classique)</th><th class="n" style="width:14%">Respect</th></tr>
+    <tr><td>1. Prétraitement : soustraction de fond MOG2 ou KNN</td><td>MOG2 d'OpenCV, historique 500 images, seuil de variance 25, ombres détectées puis retirées, flou gaussien 5×5 avant</td><td class="n good">oui</td></tr>
+    <tr><td>2. Extraction : contours et centroïdes des objets en mouvement</td><td>Ouverture 3×3, fermeture 9×9, dilatation ; contours externes ; aire minimale 0,15 % de l'image ; boîte englobante et point de suivi</td><td class="n good">oui*</td></tr>
+    <tr><td>3. Ligne virtuelle et association par distance</td><td>Lignes dessinées à la souris ; association gloutonne du plus proche centroïde, à moins de 6 % de la diagonale</td><td class="n good">oui</td></tr>
+    <tr><td>4. Suivi des trajectoires, compteur au franchissement</td><td>Trajectoires dessinées ; compteur IN/OUT par ligne, délai anti-double comptage</td><td class="n good">oui</td></tr>
+    <tr><td>Base suggérée (Kaggle)</td><td>Le lien du cahier des charges renvoie « We can't find that page » : jeu de données retiré. Remplacé par des vidéos libres de droits équivalentes (caméra fixe en hauteur)</td><td class="n">remplacée</td></tr>
+  </table>
+  <p>* Le point suivi est le <strong>bas de la boîte</strong> (contact avec la route) plutôt que le centre géométrique du contour. C'est un choix volontaire : avec la perspective, le centre d'un bus ou d'un camion haut franchit la ligne trop tôt, alors que le point au sol la franchit au bon moment.</p>
+  <h2>Ce que nous avons ajouté au-delà du cahier des charges</h2>
+  <ul>
+    <li><strong>Une seconde méthode, plus performante</strong> : YOLOv8m + ByteTrack, au choix dans l'interface. Elle donne le type de véhicule et ne compte que des véhicules, même de nuit.</li>
+    <li><strong>Plusieurs lignes</strong> par analyse (une par voie ou par branche de carrefour), avec sens autorisé et alerte de contresens.</li>
+    <li><strong>Vitesse, congestion, files d'attente, trajets origine-destination, carte de chaleur.</strong></li>
+    <li><strong>Une application web complète</strong> : file d'analyses en arrière-plan, suivi en direct, relecture vidéo des événements, comparaison, exports.</li>
+    <li><strong>Une évaluation objective</strong> contre un comptage manuel (chapitre 17).</li>
+    <li><strong>Le respect de la vie privée</strong> : floutage des plaques et des piétons, aucune plaque lue.</li>
+  </ul>
+  <div class="box amber"><h3>À dire si l'on vous reproche d'avoir utilisé YOLO</h3><p style="margin:0">« La méthode du cahier des charges est implémentée à l'identique et disponible dans l'interface. Nous l'avons gardée comme référence, puis nous avons mesuré qu'une méthode par apprentissage profond fait mieux sur la même vidéo : 0 erreur contre 4. Les deux sont dans le logiciel ; le jury peut lancer l'une ou l'autre. »</p></div>
+</section>
+
+<!-- ============================== 03 ============================== -->
+<section class="chap">
+  <h1><span class="tile">03</span>Architecture générale</h1>
+  <p class="lead">Trois blocs indépendants : l'interface dans le navigateur, le serveur, et un processus d'analyse séparé par vidéo. Ils communiquent par HTTP et par une base SQLite partagée.</p>
+  <figure>{{svg:architecture}}<figcaption>Figure 1. Architecture de Vigie. L'analyse tourne dans un processus à part : fermer le navigateur ou recharger la page n'arrête rien.</figcaption></figure>
+  <h2>Pourquoi un processus séparé pour chaque analyse</h2>
+  <ul>
+    <li><strong>Le calcul est lourd</strong> (2 à 3 images par seconde sur CPU) : dans le serveur, il bloquerait toutes les requêtes.</li>
+    <li><strong>Isolation</strong> : si une vidéo fait planter l'analyse, le serveur continue ; l'analyse est marquée « erreur » avec son journal <code>log.txt</code>.</li>
+    <li><strong>Pas de verrou global de Python (GIL)</strong> : un processus a son propre interpréteur, contrairement à un thread.</li>
+    <li><strong>Une seule analyse à la fois</strong> : la détection sature déjà les 4 cœurs du processeur. En lancer deux ne finirait pas plus tôt.</li>
+  </ul>
+  <h2>Le parcours d'une analyse, de bout en bout</h2>
+  <ol>
+    <li>L'utilisateur dépose une vidéo : <code>POST /api/videos</code>. Le fichier est écrit en <code>.part</code> puis renommé d'un coup (pas de fichier à moitié écrit).</li>
+    <li>Il dessine lignes et zones sur la première image (<code>GET /api/videos/{nom}/frame.jpg</code>), règle la méthode, le seuil, la vitesse limite.</li>
+    <li><code>POST /api/sessions</code> : la configuration est validée par Pydantic, écrite dans <code>data/output/&lt;id&gt;/config.yaml</code>, l'analyse est créée en base avec le statut <code>queued</code>.</li>
+    <li>Toutes les 2 secondes, la fonction <code>tick()</code> du serveur regarde la file : si rien ne tourne, elle lance <code>python -m src.pipeline</code> pour la plus ancienne analyse en attente.</li>
+    <li>Le pipeline lit la vidéo image par image, écrit les passages, échantillons et alertes en base, et remplace <code>preview.jpg</code> chaque seconde.</li>
+    <li>L'interface interroge <code>GET /api/sessions/{id}</code> toutes les 1,5 s : compteurs, progression et temps restant se mettent à jour.</li>
+    <li>À la fin : vidéo réencodée en H.264 pour le navigateur, carte de chaleur, statut <code>done</code>. L'analyse suivante démarre seule.</li>
+  </ol>
+  <h2>Les statuts d'une analyse</h2>
+  <table>
+    <tr><th>Statut</th><th>Signification</th><th>Passage au suivant</th></tr>
+    <tr><td><code>queued</code></td><td>En file d'attente</td><td><code>tick()</code> la lance quand rien ne tourne ; « Retirer de la file » → <code>stopped</code></td></tr>
+    <tr><td><code>running</code></td><td>En cours</td><td>Fin normale → <code>done</code> ; « Arrêter » → <code>stopping</code></td></tr>
+    <tr><td><code>stopping</code></td><td>Arrêt demandé</td><td>Le pipeline le voit au plus une seconde après, s'arrête proprement → <code>stopped</code> (résultats partiels gardés)</td></tr>
+    <tr><td><code>done</code> / <code>stopped</code> / <code>error</code></td><td>Terminée</td><td><code>error</code> aussi si le processus a disparu (PID absent)</td></tr>
+  </table>
+</section>
+
+<!-- ============================== 04 ============================== -->
+<section class="chap">
+  <h1><span class="tile">04</span>Le pipeline, image par image</h1>
+  <p class="lead">Le cœur du projet est la boucle de <code>src/pipeline.py</code>, fonction <code>run()</code>. Elle est identique pour l'interface et la ligne de commande, et les deux méthodes partagent tout sauf la détection et le suivi.</p>
+  <figure>{{svg:pipeline}}<figcaption>Figure 2. Les huit étapes appliquées à chaque image.</figcaption></figure>
+  <h2>La boucle, simplifiée</h2>
+<pre><span class="c"># src/pipeline.py, fonction run()</span>
+for frame_idx, frame in reader:                    <span class="c"># 1. images redimensionnées à 960 px</span>
+    detections = detector.detect(frame)            <span class="c"># 2. YOLOv8m ou MOG2</span>
+    vehicles = [d for d in detections if aire(d) >= min_area]
+    in_roi   = [d for d in vehicles if dans_zone_analysée(d)]
+    tracks = tracker.update(in_roi, frame.shape)   <span class="c"># 3. ByteTrack ou centroïdes</span>
+    speeds = speed.update(tracks, frame_idx)       <span class="c"># 5. vitesse lissée sur 15 images</span>
+    state  = merged([c.update(tracks, frame_idx) for c in counters])   <span class="c"># 4. une ligne = un compteur</span>
+    for event in state.events:                     <span class="c">#    passages → base + alertes</span>
+        db.insert_event(...); alertes_vitesse_et_contresens(...)
+    queues.update(tracks, speeds, t_s)             <span class="c"># 5. files d'attente</span>
+    if t_s >= next_sample_t: congestion_une_fois_par_seconde(...)
+    frame = blur_privacy(frame, ...)               <span class="c"># 6. plaques et têtes</span>
+    exporter.write_frame(annotator.annotate(...))  <span class="c"># 7. image annotée</span>
+    if une_seconde_écoulée: aperçu + progression + arrêt demandé ?</pre>
+  <h2>Les choix qui comptent</h2>
+  <table>
+    <tr><th style="width:30%">Choix</th><th>Raison</th></tr>
+    <tr><td>Redimensionner à 960 px</td><td>Une image 4K coûte 16 fois plus cher à analyser. À 960 px, les véhicules restent bien détectés et le débit est acceptable sur CPU.</td></tr>
+    <tr><td>Filtre de taille (0,02 % de l'image)</td><td>Élimine les détections minuscules et lointaines, souvent fausses ou impossibles à suivre.</td></tr>
+    <tr><td>Zone analysée (polygone)</td><td>Ignore un parking, un kiosque ou une voie hors sujet. Le centre du véhicule doit être dedans.</td></tr>
+    <tr><td>Détection des piétons (classe 0)</td><td>Seulement pour les flouter ; ils ne sont jamais comptés ni suivis.</td></tr>
+    <tr><td>Échantillon chaque seconde de vidéo</td><td>La congestion change lentement ; une mesure par image surchargerait la base pour rien.</td></tr>
+    <tr><td>Aperçu écrit puis renommé</td><td>L'interface ne lit jamais une image à moitié écrite (<code>os.replace</code> est atomique).</td></tr>
+    <tr><td>Bloc <code>finally</code></td><td>Même en cas d'arrêt ou d'erreur, le résumé, la carte de chaleur et les files d'attente en cours sont enregistrés.</td></tr>
+    <tr><td>Détecteur injectable</td><td><code>run(..., detector=...)</code> : les tests utilisent un faux détecteur, sans modèle ni GPU.</td></tr>
+  </table>
+</section>
+
+<!-- ============================== 05 ============================== -->
+<section class="chap">
+  <h1><span class="tile">05</span>Détection : YOLOv8m et MOG2</h1>
+  <figure>{{svg:methodes}}<figcaption>Figure 3. Les deux chaînes de traitement. Seules les étapes de détection et de suivi changent ; le comptage est commun.</figcaption></figure>
+  <h2>YOLOv8m : notre méthode</h2>
+  <p><strong>YOLO</strong> (You Only Look Once) est un réseau de neurones convolutif qui détecte tous les objets d'une image en une seule passe. Il prédit pour chaque objet une boîte englobante, une classe et un score de confiance.</p>
+  <ul>
+    <li><strong>Architecture</strong> : une colonne vertébrale (backbone CSPDarknet) extrait les caractéristiques ; un cou (neck PAN-FPN) les combine à trois échelles pour voir les petits et les grands objets ; une tête « sans ancres » (anchor-free, découplée) prédit boîtes et classes.</li>
+    <li><strong>Post-traitement</strong> : suppression des non-maxima (NMS) avec un seuil d'IoU de 0,5 pour ne garder qu'une boîte par objet ; seuil de confiance réglable (0,3 par défaut).</li>
+    <li><strong>Pré-entraînement</strong> : sur COCO, 80 classes et environ 118 000 images d'entraînement. Nous gardons 4 classes véhicules (2 voiture, 3 moto, 5 bus, 7 camion), plus la classe 0 (personne) pour le floutage.</li>
+    <li><strong>Pourquoi la taille « m »</strong> : sur notre vidéo de test, la version « n » (nano) est 4 fois plus rapide (10,7 contre 2,5 images/s) mais ne trouve qu'un tiers des véhicules (4,4 contre 12,9 détections par image) et confond bus et voitures. Selon Ultralytics, YOLOv8m atteint 50,2 de mAP50-95 sur COCO contre 37,3 pour YOLOv8n, avec 25,9 millions de paramètres contre 3,2.</li>
+  </ul>
+  <h2>MOG2 : la méthode classique du cahier des charges</h2>
+  <p><strong>MOG2</strong> (Mixture of Gaussians, Zivkovic) modélise chaque pixel du fond par un mélange de gaussiennes qui s'adapte dans le temps. Un pixel qui ne correspond à aucune gaussienne du fond est marqué « premier plan » : quelque chose bouge.</p>
+  <ol>
+    <li>Flou gaussien 5×5 pour réduire le bruit du capteur.</li>
+    <li>MOG2 (historique 500 images, seuil 25, ombres détectées) donne un masque ; les ombres (valeur 127) sont mises à zéro.</li>
+    <li>Ouverture 3×3 (enlève les points isolés), fermeture 9×9 (recolle les morceaux d'un même véhicule), dilatation.</li>
+    <li>Contours externes (<code>cv2.findContours</code>), ceux de moins de 0,15 % de l'image sont ignorés, chacun donne une boîte (<code>cv2.boundingRect</code>).</li>
+  </ol>
+  <h2>Ce que chaque méthode sait faire</h2>
+  <table>
+    <tr><th style="width:40%">Capacité</th><th class="n">Classique (MOG2)</th><th class="n">YOLOv8m</th></tr>
+    <tr><td>Type de véhicule</td><td class="n bad">non</td><td class="n good">4 types</td></tr>
+    <tr><td>Véhicule à l'arrêt (feu rouge, bouchon)</td><td class="n bad">absorbé par le fond après ~500 images</td><td class="n good">détecté</td></tr>
+    <tr><td>Deux véhicules collés</td><td class="n bad">un seul contour</td><td class="n good">deux boîtes</td></tr>
+    <tr><td>Ombre, reflets, changement de lumière</td><td class="n bad">faux objets</td><td class="n good">peu sensible</td></tr>
+    <tr><td>Caméra qui bouge (drone)</td><td class="n bad">tout « bouge »</td><td class="n good">fonctionne</td></tr>
+    <tr><td>Démarrage</td><td class="n bad">apprend le fond d'abord</td><td class="n good">immédiat</td></tr>
+    <tr><td>Vitesse de calcul sur CPU</td><td class="n good">plus rapide</td><td class="n">plus lent</td></tr>
+    <tr><td>Besoin d'un modèle entraîné</td><td class="n good">non</td><td class="n">oui (pré-entraîné)</td></tr>
+  </table>
+</section>
+
+<!-- ============================== 06 ============================== -->
+<section class="chap">
+  <h1><span class="tile">06</span>Suivi : ByteTrack et centroïdes</h1>
+  <p class="lead">Détecter ne suffit pas : pour compter un véhicule une seule fois, il faut le reconnaître d'une image à l'autre. Le suivi attribue à chaque véhicule un identifiant stable.</p>
+  <h2>ByteTrack (notre méthode)</h2>
+  <ul>
+    <li><strong>Prédiction</strong> : un filtre de Kalman prévoit où chaque véhicule déjà suivi sera à l'image suivante (modèle à vitesse constante).</li>
+    <li><strong>Première association</strong> : les détections de confiance élevée sont appariées aux prédictions selon le recouvrement des boîtes (IoU), par l'algorithme hongrois.</li>
+    <li><strong>Seconde association</strong>, l'idée propre à ByteTrack : les détections de <em>faible</em> confiance, que d'autres trackers jettent, servent à retrouver les véhicules partiellement cachés.</li>
+    <li><strong>Mémoire</strong> : un véhicule non revu est gardé 30 images (<code>lost_track_buffer</code>) avant d'être oublié ; la durée suit la cadence réelle de la vidéo.</li>
+    <li><strong>Pourquoi ByteTrack</strong> : rapide sur CPU, sans réseau de ré-identification. BoT-SORT et DeepSORT en demandent un, trop lent sans GPU.</li>
+  </ul>
+  <h2>Le vote de classe</h2>
+  <p>YOLO peut hésiter d'une image à l'autre : un bus vu de loin ou en partie caché ressort parfois en « voiture ». Vigie garde pour chaque identifiant les 30 dernières détections et choisit la classe qui a le plus grand poids cumulé, avec <strong>poids = surface de la boîte × confiance</strong>. Les vues proches et nettes comptent donc davantage. La fenêtre est limitée à 30 images : un vote sur toute la vie du suivi gardait une mauvaise classe quand un bus héritait de l'identifiant d'une voiture.</p>
+  <h2>Suivi par distance des centroïdes (méthode classique)</h2>
+  <ol>
+    <li>On calcule la distance entre chaque véhicule connu et chaque nouveau contour.</li>
+    <li>On apparie les paires de la plus proche à la plus lointaine (glouton), tant que la distance reste sous 6 % de la diagonale de l'image.</li>
+    <li>Un contour non apparié devient un nouveau véhicule ; un véhicule non revu pendant 15 images est oublié.</li>
+  </ol>
+  <p><strong>Faiblesse</strong> : quand un contour se coupe en deux (ombre, véhicule long), le second morceau reçoit un nouvel identifiant et peut être compté une seconde fois. C'est l'origine des 4 doubles comptages mesurés au chapitre 17.</p>
+</section>
+
+<!-- ============================== 07 ============================== -->
+<section class="chap">
+  <h1><span class="tile">07</span>Comptage sur une ligne virtuelle</h1>
+  <figure>{{svg:comptage}}<figcaption>Figure 4. Un franchissement est un changement de côté du point suivi par rapport à la ligne.</figcaption></figure>
+  <h2>Le principe mathématique</h2>
+  <p>Pour une ligne de P1 à P2 et le point suivi C du véhicule, le produit vectoriel 2D <code>(C − P1) × (P2 − P1) = (Cx − P1x)(P2y − P1y) − (Cy − P1y)(P2x − P1x)</code> est positif d'un côté de la ligne et négatif de l'autre. Quand son signe change entre deux images, le véhicule a franchi la ligne. Le sens (IN ou OUT) est donné par le produit scalaire entre le déplacement et la normale de la ligne, celle que montre la flèche dans l'éditeur.</p>
+  <h2>Les cas limites, tous testés</h2>
+  <table>
+    <tr><th style="width:30%">Cas</th><th>Traitement</th></tr>
+    <tr><td>Véhicule qui passe à côté de la ligne</td><td>On projette le point sur la droite ; s'il tombe hors de [0, 1] le long du segment, rien n'est compté. Indispensable quand il y a une ligne par voie.</td></tr>
+    <tr><td>Point exactement sur la ligne (signe nul)</td><td>On garde le côté précédent : le passage est compté à l'image suivante, au lieu d'être perdu.</td></tr>
+    <tr><td>Véhicule qui oscille sur la ligne</td><td>Délai de 5 images (<code>crossing_cooldown_frames</code>) avant de pouvoir recompter le même identifiant.</td></tr>
+    <tr><td>Plusieurs lignes</td><td>Un compteur indépendant par ligne ; les passages sont fusionnés et chacun porte le nom de sa ligne.</td></tr>
+    <tr><td>Sens autorisé</td><td>Si la ligne a un sens attendu et que le passage est dans l'autre, une alerte « contresens » est créée.</td></tr>
+  </table>
+  <h2>Pourquoi le bas de la boîte</h2>
+  <p>Le point de contact avec la route est le seul qui soit réellement sur le plan de la chaussée. Le centre de la boîte d'un bus est à plus d'un mètre au-dessus du sol : vu en perspective, il franchit la ligne avant que le bus n'y soit.</p>
+</section>
+
+<!-- ============================== 08 ============================== -->
+<section class="chap">
+  <h1><span class="tile">08</span>Vitesse estimée</h1>
+  <p class="lead">Sans calibration, une vidéo ne donne que des pixels. Vigie utilise la taille connue des véhicules comme règle : c'est une estimation, toujours affichée avec « ≈ ».</p>
+  <h2>Mode automatique (par défaut)</h2>
+  <p>Tailles moyennes réelles : voiture 4,5 × 1,8 m, moto 2,1 × 0,8 m, bus 12 × 2,5 m, camion 8 × 2,5 m. Si un véhicule avance de N fois sa propre longueur à l'image, il a parcouru N fois sa longueur réelle. La perspective est gérée d'elle-même : un véhicule lointain est plus petit à l'image, mais sa longueur aussi. Pour un mouvement en diagonale, la largeur est prise en compte en proportion.</p>
+<pre>v (km/h) = distance_réelle (m) / durée (s) × 3,6
+distance_réelle = déplacement_px / taille_px × taille_réelle_m     <span class="c"># sur les 15 dernières images</span></pre>
+  <h2>Garde-fous</h2>
+  <ul>
+    <li>Calcul sur les 15 dernières images : une détection qui tremble ne fausse pas la mesure.</li>
+    <li>Sous 5 km/h : le véhicule est considéré à l'arrêt (0). C'est ce qui alimente les files d'attente.</li>
+    <li>Au-dessus de 160 km/h : mesure aberrante, ignorée.</li>
+    <li>Tant qu'aucune mesure fiable n'existe, la vitesse est <strong>absente</strong> (NULL en base), pas 0, qui fausserait les moyennes.</li>
+  </ul>
+  <h2>Mode calibré</h2>
+  <p>On donne les 4 coins d'un rectangle réel au sol (par exemple une voie de 3,5 m sur 30 m) dans <code>configs/default.yaml</code>. Une homographie (<code>cv2.getPerspectiveTransform</code>) convertit alors les pixels en mètres au sol : la vitesse devient une mesure, plus une estimation.</p>
+  <div class="box"><h3>Limite à annoncer honnêtement</h3><p style="margin:0">La précision réelle n'a pas été mesurée sur une vérité terrain (il faudrait un radar ou un véhicule à vitesse connue). L'ordre de grandeur est plausible (40 à 65 km/h en ville, 50 à 70 km/h sur l'autoroute de test), avec environ 20 à 30 % d'erreur attendue, davantage pour les camions dont la longueur varie beaucoup.</p></div>
+</section>
+
+<!-- ============================== 09 ============================== -->
+<section class="chap">
+  <h1><span class="tile">09</span>Trafic : congestion, files, trajets, alertes</h1>
+  <h2>Niveau de congestion (<code>congestion_level</code>)</h2>
+  <p>Calculé une fois par seconde de vidéo à partir du nombre de véhicules dans la zone analysée, du taux d'occupation (surface des boîtes / surface de la zone, indépendant de la résolution) et de la vitesse moyenne.</p>
+  <table>
+    <tr><th style="width:18%">Niveau</th><th>Condition (seuils empiriques, <code>src/analysis/traffic.py</code>)</th></tr>
+    <tr><td><strong>Bouché</strong></td><td>occupation ≥ 30 %, ou au moins 3 véhicules à moins de 10 km/h en moyenne</td></tr>
+    <tr><td><strong>Dense</strong></td><td>occupation ≥ 15 %, ou vitesse moyenne inférieure à 25 km/h</td></tr>
+    <tr><td><strong>Fluide</strong></td><td>sinon (et toujours quand la zone est vide)</td></tr>
+  </table>
+  <h2>Files d'attente (<code>QueueMonitor</code>)</h2>
+  <p>On dessine une zone avant un feu. Un véhicule y est « en attente » quand sa vitesse mesurée vaut 0. Son attente se termine quand il repart, sort de la zone ou disparaît plus de 2 s ; les attentes de moins d'une seconde sont ignorées (simple ralentissement). Résultat par zone : file maximale, nombre de véhicules arrêtés, attente moyenne et maximale, et courbe des véhicules arrêtés.</p>
+  <h2>Trajets origine-destination (<code>od_matrix</code>)</h2>
+  <p>Pour chaque véhicule, on prend la première et la dernière ligne franchies. Un véhicule qui n'a franchi qu'une ligne n'a pas de trajet connu et n'est pas compté. La matrice se filtre par type de véhicule.</p>
+  <h2>Carte de chaleur (<code>Heatmap</code>)</h2>
+  <p>Les positions de tous les véhicules suivis sont accumulées, lissées par un flou gaussien et colorées de bleu (rare) à rouge (fréquent) sur la dernière image.</p>
+  <h2>Les trois alertes</h2>
+  <table>
+    <tr><th style="width:22%">Alerte</th><th>Déclencheur</th><th>Exemple de texte</th></tr>
+    <tr><td>Vitesse</td><td>vitesse au passage supérieure à la limite réglée (une fois par véhicule)</td><td>« voiture à 97 km/h (limite 80) »</td></tr>
+    <tr><td>Contresens</td><td>passage dans le sens opposé au sens autorisé de la ligne</td><td>« voiture passé en OUT (attendu IN) »</td></tr>
+    <tr><td>Congestion</td><td>niveau « bouché » pendant 10 s d'affilée</td><td>« trafic bouché depuis 10 s »</td></tr>
+  </table>
+</section>
+
+<!-- ============================== 10 ============================== -->
+<section class="chap">
+  <h1><span class="tile">10</span>Confidentialité</h1>
+  <p class="lead">Une caméra de trafic filme des personnes et des plaques. Vigie est conçu pour ne rien en conserver d'identifiant.</p>
+  <ul>
+    <li><strong>Aucune plaque n'est lue</strong> : pas de reconnaissance de caractères. La base, le CSV et le JSON ne contiennent que des nombres, des types et des instants.</li>
+    <li><strong>Plaques floutées</strong> : sur l'aperçu et la vidéo exportée, la zone bas-centre de chaque boîte de véhicule (là où se trouve la plaque, à l'avant comme à l'arrière) est pixellisée par blocs de 6 pixels.</li>
+    <li><strong>Piétons floutés</strong> : YOLO détecte les personnes (classe 0) uniquement pour pixelliser le haut de leur silhouette (30 % supérieurs). Ils ne sont ni comptés ni suivis.</li>
+    <li><strong>Les deux sont réglables</strong> dans l'interface ; par défaut, ils sont activés.</li>
+    <li><strong>Limite</strong> : la zone de plaque est supposée, pas détectée. Si des plaques restaient lisibles, il faudrait un modèle de détection de plaques, dont il faudra vérifier la licence. C'est marqué dans le code par un commentaire « shortcut ».</li>
+    <li><strong>En mode classique</strong>, il n'y a pas de détection de personnes : seules les plaques sont floutées.</li>
+  </ul>
+  <p>Ces choix vont dans le sens de la loi marocaine 09-08 sur la protection des données personnelles et du RGPD européen : minimisation des données et absence d'identification.</p>
+</section>
+
+<!-- ============================== 11 ============================== -->
+<section class="chap">
+  <h1><span class="tile">11</span>Le serveur : API et file d'analyses</h1>
+  <p class="lead"><code>src/api.py</code> : une application FastAPI créée par <code>create_app()</code>. Les chemins, le lanceur et la cadence de la file sont injectables, ce qui permet de la tester sans lancer de vraie analyse.</p>
+  <table>
+    <tr><th style="width:9%">Verbe</th><th style="width:38%">Route</th><th>Rôle</th></tr>
+    <tr><td>GET</td><td><code>/api/videos</code></td><td>Vidéos déjà envoyées (nom, taille, date)</td></tr>
+    <tr><td>POST</td><td><code>/api/videos</code></td><td>Envoi d'une vidéo (.mp4, .avi, .mov, .mkv), écrite par blocs de 4 Mo</td></tr>
+    <tr><td>GET</td><td><code>/api/videos/{nom}/info</code>, <code>…/frame.jpg</code></td><td>Dimensions, cadence, durée ; première image (fond de l'éditeur)</td></tr>
+    <tr><td>GET</td><td><code>/api/defaults</code></td><td>Réglages par défaut issus de <code>configs/default.yaml</code></td></tr>
+    <tr><td>POST</td><td><code>/api/sessions</code></td><td>Crée une analyse : validation Pydantic, <code>config.yaml</code>, mise en file</td></tr>
+    <tr><td>GET</td><td><code>/api/sessions</code></td><td>Toutes les analyses, avec la position dans la file</td></tr>
+    <tr><td>GET</td><td><code>/api/sessions/{id}</code></td><td>Détail : totaux par ligne et par type, niveau, alertes, temps restant, fichiers</td></tr>
+    <tr><td>POST</td><td><code>/api/sessions/{id}/stop</code></td><td>Retire de la file ou demande l'arrêt</td></tr>
+    <tr><td>GET</td><td><code>/api/sessions/{id}/events</code></td><td>Passages, filtrables par type, sens, ligne, vitesse minimale</td></tr>
+    <tr><td>GET</td><td><code>…/alerts</code>, <code>…/samples</code>, <code>…/od</code>, <code>…/queues</code></td><td>Alertes, congestion seconde par seconde, trajets, files d'attente</td></tr>
+    <tr><td>GET</td><td><code>/api/sessions/{id}/files/{clé}</code></td><td>Rapport Excel (généré à la demande), vidéo, CSV, JSON, carte de chaleur, aperçu</td></tr>
+  </table>
+  <h2>La file d'analyses : la fonction <code>tick()</code></h2>
+  <p>Un thread de fond appelle <code>tick()</code> toutes les 2 secondes, sous un verrou. Elle (1) marque en erreur toute analyse « en cours » dont le processus n'existe plus (<code>psutil.pid_exists</code>), (2) si rien ne tourne, lance la plus ancienne analyse en attente. Une analyse créée appelle aussi <code>tick()</code> tout de suite : pas d'attente inutile.</p>
+  <h2>Sécurité</h2>
+  <ul>
+    <li><strong>Pas de traversée de chemin</strong> : un nom de vidéo est réduit à son nom de fichier (<code>Path(nom).name</code>), avec une liste blanche d'extensions.</li>
+    <li><strong>Fichiers téléchargeables en liste fermée</strong> : le client donne une clé (<code>csv</code>, <code>video</code>…), jamais un chemin.</li>
+    <li><strong>Validation stricte</strong> des réglages (Pydantic) : coordonnées entre 0 et 1, au moins 3 points par polygone, noms de lignes uniques ; refus avec un message clair (HTTP 422).</li>
+    <li><strong>Fichiers statiques</strong> servis seulement s'ils sont dans <code>web/dist</code> ; PID, chemins et configuration brute jamais renvoyés au navigateur (<code>_public</code>).</li>
+  </ul>
+</section>
+
+<!-- ============================== 12 ============================== -->
+<section class="chap">
+  <h1><span class="tile">12</span>La base de données</h1>
+  <p class="lead">SQLite, fichier unique <code>data/omniroute.db</code>, en mode WAL (Write-Ahead Logging) : le pipeline écrit pendant que le serveur lit, sans blocage.</p>
+  <table>
+    <tr><th style="width:18%">Table</th><th>Colonnes principales</th><th style="width:28%">Contenu</th></tr>
+    <tr><td><code>sessions</code></td><td>id, video, status, progress, frames_done, total_frames, fps, speed_is_estimate, pid, output_dir, config_yaml, started_at, finished_at, error</td><td>Une ligne par analyse (numérotée dans l'interface)</td></tr>
+    <tr><td><code>crossings</code></td><td>session_id, frame_id, timestamp_s, track_id, class_name, direction, speed_kmh, x, y, line_name</td><td>Un passage de ligne</td></tr>
+    <tr><td><code>samples</code></td><td>session_id, t_s, vehicles, occupancy, mean_speed, level</td><td>Congestion, une ligne par seconde</td></tr>
+    <tr><td><code>alerts</code></td><td>session_id, t_s, kind, track_id, line_name, detail</td><td>vitesse, contresens, congestion</td></tr>
+    <tr><td><code>queue_samples</code></td><td>session_id, t_s, zone, stopped</td><td>Véhicules arrêtés par zone, chaque seconde</td></tr>
+    <tr><td><code>waits</code></td><td>session_id, zone, track_id, class_name, start_s, wait_s</td><td>Une attente terminée</td></tr>
+  </table>
+  <h2>Pourquoi SQLite</h2>
+  <ul>
+    <li>Aucun serveur à installer : un fichier, sauvegardable par simple copie.</li>
+    <li>Largement suffisant pour quelques milliers de passages par analyse.</li>
+    <li>Migration automatique : une base créée par une ancienne version reçoit la colonne <code>line_name</code> manquante.</li>
+    <li>Pour un déploiement multi-caméras en continu, on passerait à PostgreSQL ; l'accès est isolé dans <code>DatabaseManager</code>, seul fichier à changer.</li>
+  </ul>
+</section>
+
+<!-- ============================== 13 ============================== -->
+<section class="chap">
+  <h1><span class="tile">13</span>L'interface web</h1>
+  <p class="lead">Une application React à quatre pages. Son univers visuel est celui d'un tableau des départs de gare : fond sombre, chiffres ambre sur des palettes qui basculent quand une valeur change.</p>
+  <table>
+    <tr><th style="width:22%">Page (route)</th><th>Contenu</th></tr>
+    <tr><td>Tableau des analyses <code>/</code></td><td>L'analyse en cours en grand (image annotée en direct, compteurs par ligne, progression, temps restant, niveau de trafic) ; puis toutes les analyses numérotées avec statut, entrées, sorties, durée, et la mention « Nouveau » tant qu'elles n'ont pas été ouvertes.</td></tr>
+    <tr><td>Nouvelle analyse <code>/nouvelle</code></td><td>Dépôt ou choix d'une vidéo ; éditeur sur la première image (lignes, zones d'attente, zone analysée, grille aimantée, poignées, Suppr, Échap) ; réglages : méthode, seuil de détection, vitesse d'alerte, floutage.</td></tr>
+    <tr><td>Résultats <code>/analyses/:id</code></td><td>Cinq onglets : Synthèse, Trajets, Files d'attente, Événements (avec relecture vidéo au bon instant), Fichiers.</td></tr>
+    <tr><td>Comparer <code>/comparer</code></td><td>Deux analyses côte à côte, débits ramenés à la minute, courbe des passages par tranche adaptée à la durée (au moins 10 s de vidéo).</td></tr>
+  </table>
+  <h2>Fichiers clés</h2>
+  <table>
+    <tr><th style="width:30%">Fichier</th><th>Rôle</th></tr>
+    <tr><td><code>web/src/api.ts</code></td><td>Types TypeScript des données et client de l'API (gestion d'erreur centralisée)</td></tr>
+    <tr><td><code>web/src/lib.ts</code></td><td><code>usePoll</code> (rafraîchissement périodique), libellés français des types, formats d'heure et de durée</td></tr>
+    <tr><td><code>components/Flap.tsx</code></td><td>Rangée de palettes : seules les cases modifiées basculent, l'une après l'autre</td></tr>
+    <tr><td><code>components/Editor.tsx</code></td><td>Dessin en SVG sur l'image : coordonnées normalisées de 0 à 1, indépendantes de la résolution</td></tr>
+    <tr><td><code>components/LivePanel.tsx</code></td><td>Panneau du suivi en direct</td></tr>
+    <tr><td><code>pages/*.tsx</code></td><td>Les quatre pages ; graphiques Recharts, icônes lucide-react</td></tr>
+  </table>
+  <h2>Choix d'interface</h2>
+  <ul>
+    <li><strong>Rafraîchissement par interrogation</strong> (polling) : liste toutes les 2 s, analyse ouverte toutes les 1,5 s. Plus simple et plus robuste qu'un WebSocket pour ce besoin.</li>
+    <li><strong>Accessibilité</strong> : libellés ARIA, navigation au clavier dans les tableaux, animations réduites si le système le demande, contraste vérifié.</li>
+    <li><strong>Thème clair ou sombre</strong>, qui suit le réglage du système par défaut.</li>
+    <li>Pourquoi React plutôt que Streamlit (première version) : Streamlit ne permettait pas de dessiner sur l'image et rechargeait toute la page à chaque clic.</li>
+  </ul>
+</section>
+
+<!-- ============================== 14 ============================== -->
+<section class="chap">
+  <h1><span class="tile">14</span>Le code, fichier par fichier</h1>
+  <p class="lead">2 439 lignes de Python, 1 782 lignes d'interface (TypeScript et CSS), 607 lignes de tests.</p>
+<div class="tree"><b>Projet-Track_Vehicule/</b>
+├── <b>src/</b>                         cœur Python
+│   ├── api.py                   API FastAPI, file d'analyses, fichiers, sert l'interface
+│   ├── pipeline.py              boucle d'analyse complète (interface et ligne de commande)
+│   ├── config.py                configuration validée (Pydantic) ⇄ YAML
+│   ├── <b>detection/</b>
+│   │   ├── yolo_detector.py     YOLOv8 : classes véhicules + personnes, libellés français
+│   │   └── classical_detector.py  MOG2 + morphologie + contours (cahier des charges)
+│   ├── <b>tracking/</b>
+│   │   ├── byte_tracker.py      ByteTrack (supervision) + vote de classe sur 30 images
+│   │   └── centroid_tracker.py  suivi par distance des centroïdes
+│   ├── <b>counting/</b>line_counter.py  franchissement, sens, segment, délai anti-doublon
+│   ├── <b>analysis/</b>
+│   │   ├── speed_calculator.py  vitesse estimée ou calibrée, lissage, bornes
+│   │   └── traffic.py           congestion, files d'attente, trajets, carte de chaleur
+│   ├── <b>visualization/</b>
+│   │   ├── annotator.py         boîtes, trajectoires, lignes, zones, compteurs
+│   │   └── privacy.py           pixellisation des plaques et des têtes
+│   ├── <b>io/</b>
+│   │   ├── video_reader.py      lecture, redimensionnement, cadence réelle
+│   │   ├── exporter.py          vidéo MP4, CSV des passages, résumé JSON
+│   │   └── report.py            rapport Excel (pandas, openpyxl)
+│   └── <b>db/</b>database.py          SQLite WAL, 6 tables, migration
+├── <b>web/</b>                         interface React 19 + TypeScript + Vite
+│   └── src/  App.tsx · api.ts · lib.ts · index.css · components/ · pages/ · fonts/
+├── <b>tests/unit/</b>                  46 tests : test_core, test_analysis, test_api, test_classical
+├── <b>scripts/</b>                     run_pipeline · find_line · compare_methods · evaluate
+├── <b>configs/</b>default.yaml          tous les réglages par défaut, commentés
+├── <b>docker/</b>                      Dockerfile multi-étapes, docker-compose (CPU, GPU, batch)
+├── <b>.github/workflows/</b>ci.yml      ruff puis pytest à chaque envoi
+├── <b>models/</b>                      yolov8m.pt (retenu), yolov8n.pt (comparé)
+├── <b>docs/</b>                        cahier des charges, fiches, évaluation, vérité terrain
+└── <b>data/</b>                        input/ (vidéos) · output/&lt;analyse&gt;/ · omniroute.db</div>
+  <h2>Les classes à connaître</h2>
+  <table>
+    <tr><th style="width:26%">Classe / fonction</th><th style="width:26%">Fichier</th><th>Ce qu'elle fait</th></tr>
+    <tr><td><code>Detection</code>, <code>Track</code></td><td>yolo_detector, byte_tracker</td><td>Une boîte (x1, y1, x2, y2), une confiance, une classe ; <code>Track</code> ajoute l'identifiant. Propriété <code>centroid</code> = bas-centre</td></tr>
+    <tr><td><code>YOLODetector.detect</code></td><td>detection/</td><td>Image → liste de <code>Detection</code></td></tr>
+    <tr><td><code>ClassicalDetector.detect</code></td><td>detection/</td><td>Même interface, par soustraction de fond</td></tr>
+    <tr><td><code>ByteTracker.update</code></td><td>tracking/</td><td>Détections → pistes avec identifiant et classe votée</td></tr>
+    <tr><td><code>CentroidTracker.update</code></td><td>tracking/</td><td>Même interface, par distance</td></tr>
+    <tr><td><code>LineCounter.update</code></td><td>counting/</td><td>Pistes → passages de l'image (<code>CrossingEvent</code>)</td></tr>
+    <tr><td><code>SpeedCalculator.update</code></td><td>analysis/</td><td>Pistes → vitesse par identifiant</td></tr>
+    <tr><td><code>QueueMonitor</code>, <code>congestion_level</code>, <code>od_matrix</code>, <code>Heatmap</code></td><td>analysis/traffic.py</td><td>Indicateurs de trafic</td></tr>
+    <tr><td><code>DatabaseManager</code></td><td>db/database.py</td><td>Toutes les lectures et écritures SQL</td></tr>
+    <tr><td><code>run</code>, <code>create_app</code></td><td>pipeline.py, api.py</td><td>Point d'entrée de l'analyse ; fabrique de l'API</td></tr>
+  </table>
+  <p>Les deux détecteurs et les deux trackers ont <strong>la même interface</strong> : c'est ce qui permet de changer de méthode par une seule ligne de configuration (<code>model.method</code>), sans toucher au reste du pipeline.</p>
+</section>
+
+<!-- ============================== 15 ============================== -->
+<section class="chap">
+  <h1><span class="tile">15</span>Configuration et fichiers produits</h1>
+  <h2><code>configs/default.yaml</code></h2>
+  <table>
+    <tr><th style="width:18%">Section</th><th>Clés et valeurs par défaut</th></tr>
+    <tr><td><code>model</code></td><td><code>method: yolo</code> (ou <code>classical</code>), <code>path: models/yolov8m.pt</code>, <code>confidence_threshold: 0.3</code>, <code>iou_threshold: 0.5</code>, <code>device: cpu</code>, <code>classes: [2, 3, 5, 7]</code>, <code>min_box_area: 0.0002</code></td></tr>
+    <tr><td><code>tracker</code></td><td><code>track_activation_threshold: 0.25</code>, <code>lost_track_buffer: 30</code>, <code>minimum_matching_threshold: 0.8</code>, <code>minimum_consecutive_frames: 1</code></td></tr>
+    <tr><td><code>lines</code></td><td>liste : <code>name</code>, <code>start</code>, <code>end</code> (de 0 à 1), <code>crossing_cooldown_frames: 5</code>, <code>expected_direction</code> (IN, OUT ou null)</td></tr>
+    <tr><td><code>calibration</code></td><td><code>ground_points</code> (4 coins), <code>ground_width_m</code>, <code>ground_length_m</code> ; vide = vitesse estimée</td></tr>
+    <tr><td><code>roi</code>, <code>zones</code></td><td>zone analysée (polygone) ; zones d'attente (nom + polygone)</td></tr>
+    <tr><td><code>analysis</code>, <code>privacy</code></td><td><code>speed_limit_kmh: 50</code> ; <code>blur_plates: true</code>, <code>blur_people: true</code></td></tr>
+    <tr><td><code>video</code>, <code>export</code></td><td><code>resize_width: 960</code> ; vidéo, CSV, JSON, trajectoires</td></tr>
+  </table>
+  <p>L'interface part de ce fichier puis applique ses propres réglages ; la configuration exacte de chaque analyse est conservée dans son dossier.</p>
+  <h2>Le dossier d'une analyse : <code>data/output/&lt;id&gt;/</code></h2>
+  <table>
+    <tr><th style="width:28%">Fichier</th><th>Contenu</th></tr>
+    <tr><td><code>result_web.mp4</code></td><td>Vidéo annotée et floutée, H.264, lisible dans le navigateur</td></tr>
+    <tr><td><code>result_annotated.mp4</code></td><td>La même au format mp4v d'OpenCV (téléchargeable, lisible dans VLC)</td></tr>
+    <tr><td><code>result_events.csv</code></td><td>Un passage par ligne : instant, ligne, véhicule, type, sens, vitesse</td></tr>
+    <tr><td><code>result_summary.json</code></td><td>Totaux par type et par ligne, images traitées, débit, méthode, statut</td></tr>
+    <tr><td><code>heatmap.jpg</code>, <code>preview.jpg</code></td><td>Carte de chaleur ; dernière image annotée (suivi en direct)</td></tr>
+    <tr><td><code>config.yaml</code>, <code>log.txt</code></td><td>Réglages exacts utilisés ; journal du processus</td></tr>
+    <tr><td>Rapport Excel</td><td>Généré à la demande, 7 feuilles : résumé, passages, par ligne, alertes, congestion, origine-destination, attentes</td></tr>
+  </table>
+  <h2>Lancer le projet</h2>
+<pre><span class="c"># Installation (Windows, Python 3.13)</span>
+python -m venv .venv  &amp;&amp;  .venv\Scripts\activate
+pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
+cd web &amp;&amp; npm install &amp;&amp; npm run build &amp;&amp; cd ..
+<span class="a">.venv\Scripts\python.exe -m uvicorn src.api:app --port 8000</span>      <span class="c"># puis http://localhost:8000</span>
+
+<span class="c"># Sans interface</span>
+python -m src.pipeline --input data/input/video.mp4
+<span class="c"># Avec Docker</span>
+docker compose -f docker/docker-compose.yml up</pre>
+</section>
+
+<!-- ============================== 16 ============================== -->
+<section class="chap">
+  <h1><span class="tile">16</span>Qualité : tests, CI, Docker</h1>
+  <div class="grid3">
+    <div class="stat"><b>46</b><span>tests automatisés, tous réussis</span></div>
+    <div class="stat"><b>91 %</b><span>du code Python couvert (minimum exigé : 70 %)</span></div>
+    <div class="stat"><b>0</b><span>avertissement ruff (Python) et ESLint (TypeScript)</span></div>
+  </div>
+  <h2>Ce que vérifient les tests</h2>
+  <table>
+    <tr><th style="width:22%">Fichier</th><th>Contenu</th></tr>
+    <tr><td><code>test_core.py</code></td><td>Comptage (sens, délai, segment, centre sur la ligne, plusieurs lignes), vote de classe, configuration, base et migration, export, pipeline complet avec un faux détecteur (arrêt sur demande, fichiers produits)</td></tr>
+    <tr><td><code>test_analysis.py</code></td><td>Vitesse (estimation, arrêt, perspective, valeurs aberrantes, calibration), congestion, files d'attente, trajets, carte de chaleur, floutage, rapport Excel</td></tr>
+    <tr><td><code>test_api.py</code></td><td>Envoi de vidéo, refus des formats interdits, file d'analyses, arrêt, résultats, fichiers, lecture partielle de la vidéo (HTTP Range)</td></tr>
+    <tr><td><code>test_classical.py</code></td><td>MOG2 isole un objet en mouvement ; le suivi garde un identifiant et oublie les objets perdus ; deux objets proches gardent deux identifiants ; un passage compté une seule fois ; pipeline complet en mode classique</td></tr>
+  </table>
+  <h2>Intégration continue et livraison</h2>
+  <ul>
+    <li><strong>GitHub Actions</strong> (<code>.github/workflows/ci.yml</code>) : à chaque envoi, Python 3.13, PyTorch CPU, <code>ruff check</code> puis <code>pytest</code>.</li>
+    <li><strong>Docker</strong> multi-étapes : une étape Node compile l'interface, une étape Python sert l'API. <code>data/</code> et <code>models/</code> sont montés depuis l'hôte : rien n'est perdu à l'arrêt du conteneur. Profils : CPU (défaut), GPU NVIDIA, traitement par lot.</li>
+    <li><strong>pre-commit</strong> : contrôles automatiques avant chaque commit.</li>
+  </ul>
+<pre>ruff check src/ tests/ scripts/
+pytest tests/unit/ --cov=src
+cd web &amp;&amp; npm run lint &amp;&amp; npm run build</pre>
+</section>
+
+<!-- ============================== 17 ============================== -->
+<section class="chap">
+  <h1><span class="tile">17</span>Évaluation objective et comparatif</h1>
+  <p class="lead">Dire « YOLO est meilleur » ne suffit pas : il faut le mesurer. Nous avons compté à la main tous les passages d'une vidéo, puis comparé chaque passage détecté par chaque méthode à ce comptage.</p>
+  <h2>La vérité terrain : l'image de balayage temporel</h2>
+  <p>Sur la vidéo de l'autoroute (16,3 s, 407 images), on extrait la rangée de pixels située exactement sur la ligne de comptage, et on empile ces rangées image après image. Chaque véhicule qui franchit la ligne y laisse une trace horizontale : il suffit de compter les traces, à gauche (sens descendant) et à droite (sens montant). Les cas douteux ont été vérifiés sur les images de la vidéo. Résultat : <strong>35 passages, dont 21 montants (IN) et 14 descendants (OUT)</strong>. Le relevé, avec l'instant et la position de chaque passage, est dans <code>docs/verite_terrain_autoroute.json</code>.</p>
+  <figure><img src="img/balayage.png" alt="Image de balayage temporel"><figcaption>Figure 5. Image de balayage temporel de la ligne de comptage : le temps descend de 0 à 16 s, chaque trace est un véhicule.</figcaption></figure>
+  <h2>La méthode de mesure</h2>
+  <p>Le script <code>scripts/evaluate.py</code> lance les deux méthodes avec la même ligne et les mêmes réglages, puis apparie chaque passage détecté à au plus un passage réel : même sens, instant à ± 0,6 s, position le long de la ligne à ± 90 pixels. On compte les <strong>vrais positifs</strong> (VP), les <strong>faux positifs</strong> (FP : passages inventés ou comptés deux fois) et les <strong>faux négatifs</strong> (FN : véhicules oubliés).</p>
+  <table>
+    <tr><th style="width:34%">Mesure (autoroute, 35 passages réels)</th><th class="n">Classique (MOG2)</th><th class="n">YOLOv8m + ByteTrack</th></tr>
+    <tr><td>Passages comptés (IN / OUT)</td><td class="n">39 (23 / 16)</td><td class="n best">35 (21 / 14)</td></tr>
+    <tr><td>Écart au comptage manuel</td><td class="n bad">+11,4 %</td><td class="n best good">0 %</td></tr>
+    <tr><td>Vrais positifs</td><td class="n">35</td><td class="n best">35</td></tr>
+    <tr><td>Faux positifs (doubles comptages)</td><td class="n bad">4</td><td class="n best good">0</td></tr>
+    <tr><td>Faux négatifs (oublis)</td><td class="n">0</td><td class="n best">0</td></tr>
+    <tr><td>Précision = VP / (VP + FP)</td><td class="n">0,897</td><td class="n best">1,000</td></tr>
+    <tr><td>Rappel = VP / passages réels</td><td class="n">1,000</td><td class="n best">1,000</td></tr>
+    <tr><td>F1 = 2·P·R / (P + R)</td><td class="n">0,946</td><td class="n best">1,000</td></tr>
+    <tr><td>Type de véhicule</td><td class="n bad">aucun</td><td class="n best">32 voitures, 3 camions</td></tr>
+  </table>
+  <p><strong>Lecture</strong> : les deux méthodes voient tous les véhicules de cette scène simple (rappel de 1). La différence est la précision : MOG2 coupe parfois un véhicule et son ombre en deux contours, que le suivi par distance compte deux fois. Le critère du cahier des charges, au plus 5 % d'écart avec un comptage manuel, est <strong>respecté par notre méthode (0 %) et pas par la méthode classique (+11,4 %)</strong>.</p>
+  <h2>Les autres situations</h2>
+  <p>Trois autres scènes, plus difficiles, ont été analysées avec les deux méthodes et les mêmes réglages. Il n'y a pas de comptage manuel pour elles ; on compare ce que chaque méthode est capable de mesurer.</p>
+  <table>
+    <tr><th style="width:17%">Scène</th><th style="width:23%">Mesure</th><th style="width:30%">Classique</th><th style="width:30%">YOLOv8m</th></tr>
+    {{rows_scenes}}
+  </table>
+  <div class="box amber"><h3>Conclusion à retenir</h3><p style="margin:0">Sur la scène où l'on peut tout vérifier, notre méthode ne fait aucune erreur, la méthode classique en fait 4 sur 35. Sur les scènes difficiles, la méthode classique rate la plupart des véhicules de nuit, prend la foule et les façades pour des véhicules en plein jour, détecte les immeubles quand la caméra bouge, et ne donne jamais le type. Elle reste plus rapide, ce qui en fait une bonne référence, pas une solution.</p></div>
+</section>
+
+<!-- ============================== 18 ============================== -->
+<section class="chap">
+  <h1><span class="tile">18</span>Performances</h1>
+  <p class="lead">Mesures sur l'ordinateur du projet : Intel Core i5-8265U, 4 cœurs à 1,6 GHz, sans carte graphique dédiée.</p>
+  <table>
+    <tr><th>Configuration (détecteur seul)</th><th class="n">Images / s</th><th class="n">Détections / image</th><th>Décision</th></tr>
+    <tr><td>YOLOv8m, PyTorch</td><td class="n">2,2 à 3,1</td><td class="n">12,9</td><td class="good">retenu</td></tr>
+    <tr><td>YOLOv8m, OpenVINO FP32</td><td class="n">2,0</td><td class="n">13,0</td><td>pas de gain</td></tr>
+    <tr><td>YOLOv8m, OpenVINO INT8</td><td class="n">2,6</td><td class="n">12,9</td><td>gain trop faible pour la complexité</td></tr>
+    <tr><td>YOLOv8n, PyTorch</td><td class="n">10,7</td><td class="n">4,4</td><td class="bad">rate deux véhicules sur trois</td></tr>
+  </table>
+  <h2>Débit des deux méthodes sur l'autoroute</h2>
+  <table>
+    <tr><th>Méthode</th><th class="n">Images / s</th><th class="n">Durée pour 16,3 s de vidéo</th></tr>
+    <tr><td>Classique (MOG2)</td><td class="n">{{fps_c}}</td><td class="n">{{dur_c}}</td></tr>
+    <tr><td>YOLOv8m + ByteTrack</td><td class="n">{{fps_y}}</td><td class="n">{{dur_y}}</td></tr>
+  </table>
+  <p>Le pipeline complet (suivi, comptage, annotation, export) traite entre 1 et 2 images par seconde avec YOLO, selon la charge de la machine : une minute de vidéo à 25 images/s demande de 12 à 25 minutes. C'est pour cela que l'analyse tourne en arrière-plan, avec une file d'attente et un temps restant affiché.</p>
+  <h2>Pistes pour aller plus vite</h2>
+  <ul>
+    <li><strong>Carte graphique NVIDIA</strong> : YOLOv8m tourne alors en temps réel (plus de 30 images/s). L'image Docker GPU et <code>requirements-gpu.txt</code> sont prêts, mais n'ont pas pu être testés sans carte NVIDIA.</li>
+    <li><strong>Analyser une image sur deux</strong> : essayé puis abandonné, le suivi devenait moins fiable sans gain notable dans l'interface.</li>
+    <li><strong>Modèle exporté</strong> (OpenVINO, ONNX, TensorRT) : le détecteur l'accepte déjà.</li>
+  </ul>
+</section>
+
+<!-- ============================== 19 ============================== -->
+<section class="chap">
+  <h1><span class="tile">19</span>Limites et améliorations</h1>
+  <table>
+    <tr><th style="width:24%">Limite</th><th>Explication</th><th style="width:30%">Amélioration possible</th></tr>
+    <tr><td>Modèle pré-entraîné</td><td>YOLOv8m n'a pas été entraîné par nous ; il est utilisé tel quel (classes COCO).</td><td>Annoter quelques centaines d'images de trafic marocain et l'affiner sur GPU (Google Colab).</td></tr>
+    <tr><td>Une seule vérité terrain</td><td>Le comptage manuel couvre une vidéo de 35 passages.</td><td>Compter d'autres vidéos (nuit, pluie, carrefour) pour mesurer la précision partout.</td></tr>
+    <tr><td>Vitesses estimées</td><td>Pas vérifiées par un radar ; 20 à 30 % d'erreur attendue.</td><td>Calibration au sol (déjà possible), validation sur un véhicule à vitesse connue.</td></tr>
+    <tr><td>Débit sur CPU</td><td>1 à 2 images/s avec YOLO.</td><td>GPU, ou modèle exporté et quantifié.</td></tr>
+    <tr><td>Floutage des plaques supposé</td><td>Zone de plaque estimée, pas détectée.</td><td>Détecteur de plaques dédié.</td></tr>
+    <tr><td>Trajets sous-estimés</td><td>Un véhicule qui change d'identifiant entre deux lignes n'a pas de trajet.</td><td>Ré-identification par l'apparence.</td></tr>
+    <tr><td>Seuils de congestion</td><td>Empiriques, identiques pour toutes les scènes.</td><td>Les régler par caméra, ou les apprendre.</td></tr>
+    <tr><td>Vidéo enregistrée</td><td>Pas de flux en direct d'une caméra IP.</td><td>Lire un flux RTSP : <code>VideoReader</code> s'appuie déjà sur OpenCV, qui le sait.</td></tr>
+  </table>
+</section>
+
+<!-- ============================== 20 ============================== -->
+<section class="chap">
+  <h1><span class="tile">20</span>Problèmes rencontrés et solutions</h1>
+  <table>
+    <tr><th style="width:42%">Problème</th><th>Solution</th></tr>
+    <tr><td>PyTorch 2.3 et NumPy 1.26 ne s'installent pas sous Python 3.13</td><td>torch 2.6.0, numpy 2.1.3</td></tr>
+    <tr><td>supervision 0.25 a renommé les paramètres de ByteTrack</td><td><code>track_activation_threshold</code>, <code>lost_track_buffer</code>…</td></tr>
+    <tr><td>Bus classés « voiture »</td><td>YOLOv8m au lieu de n, puis vote de classe pondéré sur 30 images</td></tr>
+    <tr><td>Vitesses aberrantes (7 ou 530 km/h)</td><td>Lissage sur 15 images, bornes 5 et 160 km/h, NULL au lieu de 0</td></tr>
+    <tr><td>Un passage pile sur la ligne n'était jamais compté</td><td>Le côté précédent est conservé</td></tr>
+    <tr><td>Une ligne par voie comptait les véhicules des autres voies</td><td>Comptage limité au segment, plus à la droite infinie</td></tr>
+    <tr><td>Cadence lue à 30 images/s fixe, heures fausses</td><td>Cadence réelle de la vidéo partout</td></tr>
+    <tr><td>Flèches « → » affichées « ??? » sur la vidéo</td><td>OpenCV ne dessine que l'ASCII : flèche dessinée, textes sans accents</td></tr>
+    <tr><td>Vidéo annotée illisible dans le navigateur (codec mp4v)</td><td>Réencodage H.264 avec le ffmpeg fourni par <code>imageio-ffmpeg</code></td></tr>
+    <tr><td>Streamlit : pas de dessin sur l'image, rechargement complet</td><td>Interface React dédiée et API FastAPI</td></tr>
+    <tr><td>Export OpenVINO impossible avec la dernière version</td><td>openvino 2025.4.1, puis abandonné faute de gain mesuré</td></tr>
+    <tr><td>Lien Kaggle du cahier des charges mort</td><td>Vidéos libres de droits équivalentes</td></tr>
+  </table>
+</section>
+
+<!-- ============================== 21 ============================== -->
+<section class="chap">
+  <h1><span class="tile">21</span>Démonstration : le déroulé conseillé</h1>
+  <p class="lead">La vidéo de démonstration fournie montre tout ce déroulé sans voix ; vous la commentez en direct. Si le jury veut une démonstration en direct, suivez ces étapes.</p>
+  <ol>
+    <li><strong>Lancer</strong> : <code>.venv\Scripts\python.exe -m uvicorn src.api:app --port 8000</code>, puis ouvrir http://localhost:8000. Préparez les analyses à l'avance : YOLO demande plusieurs minutes.</li>
+    <li><strong>Tableau des analyses</strong> : montrer la liste numérotée et les statuts.</li>
+    <li><strong>Nouvelle analyse</strong> : choisir la vidéo de l'autoroute, tracer une ligne, montrer la flèche IN, le sens autorisé, une zone d'attente, la grille aimantée ; choisir la méthode.</li>
+    <li><strong>Lancer</strong> : montrer le suivi en direct (palettes, progression, temps restant), la file d'attente, puis « Arrêter l'analyse ».</li>
+    <li><strong>Résultats</strong> (analyse préparée) : Synthèse, Trajets, Files d'attente, Événements avec filtre et relecture vidéo, Fichiers (ouvrir l'Excel).</li>
+    <li><strong>Comparer</strong> : la même vidéo analysée par les deux méthodes.</li>
+    <li><strong>Conclure</strong> sur le tableau d'évaluation du chapitre 17.</li>
+  </ol>
+  <div class="box"><h3>Si quelque chose ne marche pas</h3>
+  <ul style="margin:0">
+    <li><em>« ModuleNotFoundError: ultralytics »</em> : vous avez lancé le Python global. Utilisez <code>.venv\Scripts\python.exe</code>.</li>
+    <li><em>Port 8000 occupé</em> : <code>--port 8001</code>, ou fermer le programme qui l'occupe.</li>
+    <li><em>« Interface non compilée »</em> : <code>cd web &amp;&amp; npm run build</code>.</li>
+    <li><em>Analyse en erreur</em> : ouvrir <code>data/output/&lt;id&gt;/log.txt</code>.</li>
+  </ul></div>
+</section>
+
+<!-- ============================== 22 ============================== -->
+<section class="chap">
+  <h1><span class="tile">22</span>Questions du jury et réponses</h1>
+  <h2>Sur le choix de la méthode</h2>
+  <div class="qa"><div class="q">Vous n'avez fait qu'utiliser un modèle déjà entraîné ?</div><p>Nous avons d'abord implémenté la méthode du cahier des charges, à l'identique. Nous avons ensuite construit autour du modèle tout ce qui en fait un système de comptage : suivi, comptage robuste, vitesse, congestion, files, trajets, floutage, application web, tests. Et nous avons mesuré objectivement que ce choix réduit les erreurs de 4 à 0 sur 35 passages. Réutiliser un modèle pré-entraîné est la pratique standard (apprentissage par transfert) ; l'affiner sur des données locales est notre première amélioration prévue.</p></div>
+  <div class="qa"><div class="q">Pourquoi ne pas avoir entraîné votre propre modèle ?</div><p>Il faut des milliers d'images annotées et un GPU : notre ordinateur n'a qu'un processeur à 4 cœurs, sur lequel un entraînement prendrait des jours. COCO contient déjà des centaines de milliers de voitures, bus, camions et motos : le modèle pré-entraîné est plus précis que tout ce que nous aurions pu entraîner. Un affinage sur Google Colab avec quelques centaines d'images locales est faisable et prévu.</p></div>
+  <div class="qa"><div class="q">Pourquoi garder la méthode classique si elle est moins bonne ?</div><p>Elle est demandée par le cahier des charges, elle sert de référence pour mesurer le gain, et elle a de vrais atouts : plus rapide, sans modèle à télécharger, utile sur une machine très modeste avec une caméra fixe et un trafic fluide.</p></div>
+  <div class="qa"><div class="q">Pourquoi YOLOv8 et pas une version plus récente ?</div><p>YOLOv8 est stable, très documenté et parfaitement intégré à Ultralytics et supervision, ce qui a simplifié le suivi. Le détecteur est isolé derrière une interface <code>detect()</code> : passer à une version plus récente ne change qu'un fichier de modèle.</p></div>
+  <div class="qa"><div class="q">Pourquoi la taille « m » et pas « n » ?</div><p>Mesuré sur notre vidéo : « n » est 4 fois plus rapide mais ne trouve qu'un tiers des véhicules et confond bus et voitures. Pour un compteur, rater deux véhicules sur trois n'est pas acceptable.</p></div>
+  <h2>Sur l'algorithme</h2>
+  <div class="qa"><div class="q">Comment un véhicule n'est-il compté qu'une seule fois ?</div><p>Grâce au suivi : un identifiant stable. Le comptage regarde le changement de côté de ce même identifiant ; un délai de 5 images empêche de recompter un véhicule qui oscille sur la ligne.</p></div>
+  <div class="qa"><div class="q">Comment savez-vous de quel côté de la ligne est le véhicule ?</div><p>Par le signe du produit vectoriel entre (point − P1) et (P2 − P1). Positif d'un côté, négatif de l'autre ; un changement de signe est un franchissement, limité au segment entre P1 et P2.</p></div>
+  <div class="qa"><div class="q">Qu'est-ce que l'IoU et la NMS ?</div><p>L'IoU (Intersection over Union) est le rapport entre l'aire commune de deux boîtes et l'aire de leur union, de 0 à 1. La NMS (suppression des non-maxima) garde la boîte la plus confiante et supprime celles qui la recouvrent trop (IoU &gt; 0,5) : une boîte par objet.</p></div>
+  <div class="qa"><div class="q">Que fait le filtre de Kalman dans ByteTrack ?</div><p>Il prédit la position et la taille de chaque boîte à l'image suivante, à vitesse constante. On compare ensuite les détections à ces prédictions plutôt qu'aux positions passées : le suivi tient même si le véhicule bouge vite ou est caché une image.</p></div>
+  <div class="qa"><div class="q">Quelle est l'idée propre à ByteTrack ?</div><p>Utiliser aussi les détections de faible confiance, dans une seconde passe, pour prolonger les pistes existantes. Un véhicule partiellement masqué, détecté avec un score bas, n'est pas perdu.</p></div>
+  <div class="qa"><div class="q">Comment fonctionne MOG2 ?</div><p>Chaque pixel du fond est modélisé par un mélange de gaussiennes (couleur moyenne et variance), mis à jour en continu. Un pixel trop éloigné de toutes ses gaussiennes est marqué comme objet en mouvement. Les ombres, un peu plus sombres que le fond, sont repérées à part et retirées.</p></div>
+  <div class="qa"><div class="q">Pourquoi MOG2 compte-t-il des véhicules en double ?</div><p>Un véhicule et son ombre, ou un véhicule long, peuvent former deux contours séparés. Le suivi par distance leur donne deux identifiants, et les deux franchissent la ligne : un passage est compté deux fois. Nous l'avons observé 4 fois sur 35.</p></div>
+  <div class="qa"><div class="q">Comment calculez-vous la vitesse sans calibration ?</div><p>Avec la taille connue des véhicules : une voiture mesure environ 4,5 m. Si elle avance de deux fois sa longueur à l'image en une seconde, elle roule à environ 9 m/s, soit 32 km/h. La perspective se compense d'elle-même. C'est une estimation, affichée avec « ≈ » ; une calibration au sol donne une vraie mesure.</p></div>
+  <div class="qa"><div class="q">Comment détectez-vous une file d'attente ?</div><p>Un véhicule dont la vitesse mesurée est nulle (moins de 5 km/h) dans une zone dessinée avant le feu est en attente. On mesure combien sont arrêtés chaque seconde et la durée de l'arrêt de chacun.</p></div>
+  <h2>Sur l'évaluation</h2>
+  <div class="qa"><div class="q">Comment avez-vous mesuré la précision ?</div><p>Nous avons compté à la main les 35 passages de la vidéo de l'autoroute grâce à une image de balayage temporel, puis apparié chaque passage détecté à un passage réel (même sens, même instant à 0,6 s près, même position). Notre méthode : 35 vrais positifs, 0 faux positif, 0 oubli. Classique : 35 vrais positifs et 4 faux positifs.</p></div>
+  <div class="qa"><div class="q">Une seule vidéo, n'est-ce pas trop peu ?</div><p>Oui, c'est notre principale limite d'évaluation, et nous l'annonçons. Elle est néanmoins vérifiable passage par passage, et les trois autres scènes vont dans le même sens. Le script d'évaluation est prêt pour d'autres vidéos : il suffit d'un nouveau relevé manuel.</p></div>
+  <div class="qa"><div class="q">Que signifient précision, rappel et F1 ?</div><p>Précision : parmi les passages comptés, la part qui est réelle. Rappel : parmi les passages réels, la part retrouvée. F1 : leur moyenne harmonique, qui ne devient bonne que si les deux le sont.</p></div>
+  <div class="qa"><div class="q">Quelle est la précision de YOLOv8m en général ?</div><p>Selon Ultralytics, 50,2 de mAP50-95 sur le jeu de validation de COCO (toutes classes). Sur notre tâche de comptage, ce qui compte est la mesure de bout en bout : 0 % d'écart sur 35 passages.</p></div>
+  <h2>Sur l'application</h2>
+  <div class="qa"><div class="q">Pourquoi FastAPI ?</div><p>Rapide, typé, documentation automatique de l'API, validation par Pydantic que nous utilisions déjà pour la configuration. Le serveur reste léger : le calcul est dans un processus séparé.</p></div>
+  <div class="qa"><div class="q">Que se passe-t-il si je ferme le navigateur pendant une analyse ?</div><p>Rien : l'analyse tourne dans un processus indépendant du navigateur et du serveur web. En revenant, la page reprend l'état depuis la base.</p></div>
+  <div class="qa"><div class="q">Pourquoi une seule analyse à la fois ?</div><p>La détection occupe déjà tout le processeur. Deux analyses en parallèle iraient chacune deux fois moins vite : aucune ne finirait plus tôt. Une file d'attente est plus claire pour l'utilisateur.</p></div>
+  <div class="qa"><div class="q">Pourquoi SQLite et pas MySQL ou PostgreSQL ?</div><p>Aucun serveur à installer, un seul fichier, et le mode WAL permet d'écrire et de lire en même temps. Pour un usage multi-caméras continu, on passerait à PostgreSQL : seul <code>database.py</code> changerait.</p></div>
+  <div class="qa"><div class="q">Comment protégez-vous les données personnelles ?</div><p>Aucune plaque n'est lue ni stockée ; les plaques et les têtes des piétons sont pixellisées sur toutes les images produites ; la base ne contient que des nombres. C'est conforme au principe de minimisation de la loi 09-08 et du RGPD.</p></div>
+  <div class="qa"><div class="q">Votre système fonctionne-t-il en temps réel ?</div><p>Pas sur notre processeur (1 à 2 images/s avec YOLO). Avec une carte graphique NVIDIA, YOLOv8m dépasse 30 images/s ; le code est prêt (option <code>device: cuda</code>, image Docker GPU). Le mode classique est nettement plus rapide.</p></div>
+  <div class="qa"><div class="q">Et la nuit, sous la pluie ?</div><p>La scène de nuit de Shibuya est analysée dans la démonstration : YOLO détecte les véhicules malgré les lumières, la méthode classique en perd la plupart. La pluie n'a pas été testée ; c'est un cas à évaluer avec une nouvelle vérité terrain.</p></div>
+  <div class="qa"><div class="q">Comment testez-vous sans GPU ni modèle ?</div><p>Le pipeline accepte un détecteur injecté : les tests utilisent un faux détecteur qui renvoie des boîtes connues. On vérifie ainsi le pipeline de bout en bout en quelques secondes. Les tests de la méthode classique utilisent une vidéo synthétique (un rectangle qui se déplace).</p></div>
+  <div class="qa"><div class="q">Quelle a été la plus grande difficulté ?</div><p>Rendre le comptage fiable dans les cas limites : un passage pile sur la ligne, plusieurs lignes qui se gênaient, un bus qui devenait voiture, des vitesses aberrantes. Chacun a été reproduit dans un test avant d'être corrigé.</p></div>
+  <div class="qa"><div class="q">Qui a fait quoi dans le binôme ?</div><p class="mono" style="background:none;padding:0">À préparer ensemble avant la soutenance, avec des exemples précis pour chacun.</p></div>
+  <div class="qa"><div class="q">Quelles suites donneriez-vous au projet ?</div><p>Affiner YOLO sur des images marocaines, ajouter une vérité terrain par situation, lire un flux de caméra en direct (RTSP), passer sur GPU, et un tableau de bord multi-caméras.</p></div>
+</section>
+
+<!-- ============================== 23 ============================== -->
+<section class="chap">
+  <h1><span class="tile">23</span>Glossaire</h1>
+  <table>
+    <tr><th style="width:26%">Terme</th><th>Définition</th></tr>
+    <tr><td>Boîte englobante</td><td>Rectangle (x1, y1, x2, y2) qui entoure un objet détecté</td></tr>
+    <tr><td>Confiance</td><td>Score de 0 à 1 donné par le détecteur ; sous le seuil (0,3), la détection est ignorée</td></tr>
+    <tr><td>COCO</td><td>Jeu de données de référence : 80 classes, environ 118 000 images d'entraînement</td></tr>
+    <tr><td>Apprentissage par transfert</td><td>Réutiliser un modèle entraîné sur une grande base pour une tâche voisine</td></tr>
+    <tr><td>IoU</td><td>Intersection sur union de deux boîtes, mesure de recouvrement de 0 à 1</td></tr>
+    <tr><td>NMS</td><td>Suppression des non-maxima : une seule boîte par objet</td></tr>
+    <tr><td>mAP50-95</td><td>Précision moyenne d'un détecteur, moyennée sur des seuils d'IoU de 0,5 à 0,95</td></tr>
+    <tr><td>Filtre de Kalman</td><td>Estimateur qui prédit l'état suivant (position, vitesse) et le corrige par la mesure</td></tr>
+    <tr><td>Algorithme hongrois</td><td>Méthode d'appariement optimal entre deux ensembles (détections et pistes)</td></tr>
+    <tr><td>Soustraction de fond</td><td>Différence entre l'image et un modèle du fond pour isoler ce qui bouge</td></tr>
+    <tr><td>Morphologie (ouverture, fermeture)</td><td>Opérations sur un masque binaire : enlever le bruit, boucher les trous</td></tr>
+    <tr><td>Centroïde</td><td>Point représentatif d'un objet ; ici, le bas-centre de sa boîte</td></tr>
+    <tr><td>Homographie</td><td>Transformation qui relie un plan de l'image au plan réel du sol</td></tr>
+    <tr><td>Précision, rappel, F1</td><td>Part des comptages qui sont justes ; part des passages réels retrouvés ; moyenne harmonique des deux</td></tr>
+    <tr><td>Vérité terrain</td><td>Comptage de référence, fait à la main, auquel on compare le système</td></tr>
+    <tr><td>WAL</td><td>Write-Ahead Logging : mode de SQLite qui permet lectures et écriture simultanées</td></tr>
+    <tr><td>API REST</td><td>Interface d'échange par requêtes HTTP (GET, POST) et données JSON</td></tr>
+    <tr><td>Polling</td><td>Interrogation périodique du serveur par l'interface</td></tr>
+    <tr><td>CI</td><td>Intégration continue : tests et contrôles automatiques à chaque envoi du code</td></tr>
+  </table>
+</section>
+</body></html>
