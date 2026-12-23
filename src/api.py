@@ -63,13 +63,14 @@ class SessionRequest(BaseModel):
 def launch_pipeline(video: Path, config_path: Path, session_id: str, output_root: Path, db_path: Path,
                     log_path: Path) -> int:
     """Lance l'analyse dans un processus séparé et retourne son PID."""
-    log = log_path.open("w", encoding="utf-8")
-    proc = subprocess.Popen(
-        [sys.executable, "-m", "src.pipeline", "--input", str(video), "--config", str(config_path),
-         "--session", session_id, "--output", str(output_root), "--db", str(db_path)],
-        cwd=ROOT, stdout=log, stderr=subprocess.STDOUT,
-        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-    )
+    # Le processus enfant garde sa propre copie du fichier : on ferme la nôtre (sinon un fichier ouvert par analyse)
+    with log_path.open("w", encoding="utf-8") as log:
+        proc = subprocess.Popen(
+            [sys.executable, "-m", "src.pipeline", "--input", str(video), "--config", str(config_path),
+             "--session", session_id, "--output", str(output_root), "--db", str(db_path)],
+            cwd=ROOT, stdout=log, stderr=subprocess.STDOUT,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
     return proc.pid
 
 
@@ -130,6 +131,12 @@ def create_app(
             raise HTTPException(404, f"Vidéo introuvable : {name}")
         return path
 
+    def open_video(name: str) -> VideoReader:
+        try:
+            return VideoReader(video_path(name), resize_width=base_cfg.video.resize_width)
+        except RuntimeError as exc:
+            raise HTTPException(422, f"Vidéo illisible (fichier abîmé ou codec non pris en charge) : {name}") from exc
+
     def session_or_404(session_id: str) -> dict:
         s = db.get_session(session_id)
         if s is None:
@@ -142,10 +149,10 @@ def create_app(
     def list_videos() -> list[dict]:
         if not input_dir.exists():
             return []
-        return [{"name": p.name, "size_mb": round(p.stat().st_size / 1e6, 1),
-                 "modified": datetime.fromtimestamp(p.stat().st_mtime).isoformat(timespec="seconds")}
-                for p in sorted(input_dir.iterdir(), key=lambda p: p.stat().st_mtime, reverse=True)
-                if p.suffix.lower() in VIDEO_EXT]
+        files = [(p, p.stat()) for p in input_dir.iterdir() if p.suffix.lower() in VIDEO_EXT]
+        return [{"name": p.name, "size_mb": round(st.st_size / 1e6, 1),
+                 "modified": datetime.fromtimestamp(st.st_mtime).isoformat(timespec="seconds")}
+                for p, st in sorted(files, key=lambda f: f[1].st_mtime, reverse=True)]
 
     @app.post("/api/videos")
     def upload_video(file: UploadFile) -> dict:
@@ -154,21 +161,27 @@ def create_app(
             raise HTTPException(400, f"Format non pris en charge. Formats acceptés : {', '.join(sorted(VIDEO_EXT))}")
         input_dir.mkdir(parents=True, exist_ok=True)
         tmp = input_dir / f".{name}.part"
-        with tmp.open("wb") as f:
-            shutil.copyfileobj(file.file, f, length=4 * 1024 * 1024)
-        tmp.replace(input_dir / name)
+        try:
+            with tmp.open("wb") as f:
+                shutil.copyfileobj(file.file, f, length=4 * 1024 * 1024)
+            tmp.replace(input_dir / name)
+        except OSError as exc:
+            tmp.unlink(missing_ok=True)  # ex. disque plein : ne pas laisser un fichier partiel
+            raise HTTPException(507, "Envoi interrompu : espace disque insuffisant ou erreur d'écriture.") from exc
         return {"name": name}
 
     @app.get("/api/videos/{name}/info")
     def video_info(name: str) -> dict:
-        reader = VideoReader(video_path(name), resize_width=base_cfg.video.resize_width)
+        reader = open_video(name)
         return {"name": name, "width": reader.width, "height": reader.height, "fps": reader.fps,
                 "frames": reader.total_frames, "duration_s": round(reader.duration_seconds, 1)}
 
     @app.get("/api/videos/{name}/frame.jpg")
     def video_frame(name: str) -> Response:
-        reader = VideoReader(video_path(name), resize_width=base_cfg.video.resize_width)
-        _, frame = next(iter(reader))
+        first = next(iter(open_video(name)), None)
+        if first is None:
+            raise HTTPException(422, f"Vidéo vide ou illisible : {name}")
+        _, frame = first
         return Response(cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 85])[1].tobytes(),
                         media_type="image/jpeg")
 
