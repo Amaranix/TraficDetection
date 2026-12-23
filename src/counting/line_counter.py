@@ -13,6 +13,10 @@ import numpy as np
 
 from src.tracking.byte_tracker import Track
 
+# Véhicule absent plus longtemps : oublié. Bien au-delà de la mémoire des trackers (ByteTrack 30 frames,
+# suivi classique 15) : un identifiant qui revient après ce délai serait de toute façon un nouveau véhicule.
+FORGET_AFTER_FRAMES = 300
+
 
 @dataclass
 class CrossingEvent:
@@ -83,6 +87,7 @@ class LineCounter:
         # État interne
         self._prev_side: dict[int, float] = {}
         self._last_counted_frame: dict[int, int] = {}
+        self._last_seen: dict[int, int] = {}
 
         self.state = CounterState()
 
@@ -109,6 +114,7 @@ class LineCounter:
                 continue
 
             track_id = track.track_id
+            self._last_seen[track_id] = frame_idx
 
             if track_id not in self._prev_side:
                 self._prev_side[track_id] = current_sign
@@ -146,10 +152,20 @@ class LineCounter:
 
             self._prev_side[track_id] = current_sign
 
+        self._forget_absent(frame_idx)
         return self.state
+
+    def _forget_absent(self, frame_idx: int) -> None:
+        """Oublie les véhicules disparus, sinon la mémoire grossit sur les longues vidéos."""
+        gone = [tid for tid, seen in self._last_seen.items() if frame_idx - seen > FORGET_AFTER_FRAMES]
+        for tid in gone:
+            del self._last_seen[tid]
+            self._prev_side.pop(tid, None)
+            self._last_counted_frame.pop(tid, None)
 
     def reset(self) -> None:
         """Réinitialise tous les compteurs."""
         self._prev_side.clear()
         self._last_counted_frame.clear()
+        self._last_seen.clear()
         self.state = CounterState()
