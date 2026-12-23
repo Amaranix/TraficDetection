@@ -8,7 +8,7 @@ Légende effort : **S** = moins d'une demi-journée, **M** = 1 à 2 jours, **L**
 
 | Phase | État | Écarts par rapport au plan |
 |---|---|---|
-| 0 | Faite | `use_column_width` gardé (non déprécié en 1.37.1) ; `token-context-bar-temp/` gardé en attendant votre accord |
+| 0 | Faite | `use_column_width` gardé (non déprécié en 1.37.1) |
 | 1 | Faite | Vitesse automatique par la taille des véhicules ajoutée (vidéos toujours différentes) ; calibration au sol en option |
 | 2 | Faite | OpenVINO testé (FP32 et INT8) : pas de gain sur ce processeur, donc écarté. Mesures dans `DOCUMENTATION.md` |
 | 3 | Faite | Rapport Excel seulement (pas de PDF) ; floutage des plaques par zone supposée, sans détecteur de plaques |
@@ -64,7 +64,7 @@ Bugs trouvés en relisant le code :
 
 **Statut (13/11/2026) : fait**, sauf trois points.
 - **0.9 annulé** : `use_column_width` n'est pas déprécié dans Streamlit 1.37.1, la version fixée. Il ne faudra le changer qu'en cas de mise à jour de Streamlit.
-- **`token-context-bar-temp/` gardé** : il est sans rapport avec le projet, mais il ne vient pas de nous. À supprimer seulement si vous êtes d'accord.
+- **`token-context-bar-temp/` supprimé** (23/12/2026) : sans rapport avec le projet.
 - **Fusion des documentations** : laissée à la Phase 5.
 
 Corrigé en plus : `scripts/run_pipeline.py` plantait déjà au démarrage, car `LineCounter.line_pixels` n'existait plus.
